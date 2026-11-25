@@ -1,8 +1,8 @@
 "use server";
 
+import { markDashboardChanged } from "@/lib/dashboard-revision";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { api, demo } from "@/lib/catalog";
 import { authorized, BackendError } from "@/lib/private-api";
 import { operations, type OperationKey } from "@/features/operations";
 
@@ -36,20 +36,15 @@ export async function mutate(op: OperationKey, id: string, returnTo: string, for
       }
     }
     const result = await authorized(operation.path(id), operation.method, operation.method === "DELETE" ? undefined : multipart ? fileForm : json);
+    if (["profile", "addAddress", "editAddress", "removeAddress", "order", "cancelOrder", "payment", "simulate", "addReview", "editReview", "removeReview"].includes(op)) await markDashboardChanged();
     if ("result" in operation) destination = operation.result(result);
   } catch (error) {
     outcome = error instanceof BackendError ? String(error.status) : "unavailable";
   }
-  if (outcome === "401") redirect("/account/auth");
+  if (outcome === "401") redirect("/login?next=" + encodeURIComponent(returnTo));
   if (destination) redirect(destination);
   const path = new URL(returnTo, "https://woodzy.invalid");
   path.searchParams.set("feedback", outcome);
   revalidatePath(path.pathname);
   redirect(path.pathname + path.search);
-}
-export async function register(form: FormData) {
-  if (demo) redirect("/account/auth?feedback=unavailable");
-  const payload = Object.fromEntries(["phone", "password", "first_name", "last_name", "email"].map(key => [key, String(form.get(key) ?? "")]));
-  const response = await api("auth/register/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).catch(() => null);
-  redirect("/account/auth?feedback=" + (response?.ok ? "registered" : response?.status ?? "unavailable"));
 }

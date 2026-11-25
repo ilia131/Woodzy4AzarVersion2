@@ -1,8 +1,9 @@
 from django.urls import path
 
-from .api import AddressDetail, AddressList, Cart, CartItemDetail, CartItems, OrderCancel, OrderDetail, OrderList
+from .api import AddressDetail, AddressList, Cart, CartItemDetail, CartItems, CartMergeItem, OrderCancel, OrderDetail, OrderList
 
 urlpatterns = [
+    path('cart/merge-item/', CartMergeItem.as_view(), name='cart-merge-item'),
     path("orders/", OrderList.as_view(), name="orders"),
     path("orders/<int:pk>/", OrderDetail.as_view(), name="order-detail"),
     path("orders/<int:pk>/cancel/", OrderCancel.as_view(), name="order-cancel"),

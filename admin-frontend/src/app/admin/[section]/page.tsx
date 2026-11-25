@@ -1,3 +1,4 @@
+import { LogoutButton, RouteGate } from "@/features/auth/customer-auth";
 import { notFound } from "next/navigation";
 import { ConnectionRequired, Workspace } from "@/components/workspace";
 import { adminNav, adminSection } from "@/features/admin";
@@ -14,5 +15,5 @@ export default async function Page({ params, searchParams }: Props) {
   const screen = adminNav.find(([slug]) => slug === section);
   if (!screen) notFound();
   const showConnection = demo;
-  return <Workspace root="/admin" section={section} title={screen[1]} nav={adminNav} query={query}>{showConnection ? <ConnectionRequired/> : await adminSection(section, query)}</Workspace>;
+  return <RouteGate admin><Workspace root="/admin" section={section} title={screen[1]} nav={adminNav} query={query}><LogoutButton admin/>{showConnection ? <ConnectionRequired/> : await adminSection(section, query)}</Workspace></RouteGate>;
 }

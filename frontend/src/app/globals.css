@@ -296,3 +296,12 @@ input, select { color: var(--text); }
   .category-hero > .picture { min-height: 0; height: var(--reference-category-image-height); }
   body:has(.favorites-page) .nav-inner { height: var(--reference-favorites-nav-height); }
 }
+
+.auth-screen { max-width: 650px; padding-block: var(--gap); }
+.account-menu { position: relative; }
+.account-menu summary { cursor: pointer; list-style: none; padding: 8px; }
+.account-menu nav { position: absolute; z-index: 10; inset-inline-end: 0; min-width: 155px; display: grid; gap: 8px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-small); }
+.guest-lines { list-style: none; padding: 0; display: grid; gap: 8px; }
+.guest-lines li { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.guest-lines input { width: 65px; }
+.store-toast { position: fixed; z-index: 20; inset-block-end: 16px; inset-inline-end: 12px; max-width: calc(100vw - 24px); padding: 10px 16px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-small); pointer-events: none; }

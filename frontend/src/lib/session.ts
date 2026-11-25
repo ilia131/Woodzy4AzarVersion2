@@ -1,8 +1,10 @@
 import { cookies } from "next/headers";
 import { api } from "./catalog";
 
-const accessKey = "woodzy-access";
-const refreshKey = "woodzy-refresh";
+export const sessionCookie = (kind: "access" | "refresh") =>
+  process.env.WOODZY_APP === "admin" ? "woodzy-admin-" + kind : "woodzy-" + kind;
+const accessKey = sessionCookie("access");
+const refreshKey = sessionCookie("refresh");
 const options = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
 
 export async function saveSession(data: { access?: unknown; refresh?: unknown }) {

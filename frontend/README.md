@@ -1,6 +1,6 @@
 # WoodzyHome storefront
 
-Persian RTL frontend for the existing HomeAksoria Django application. It implements eight storefront views, six customer views, four checkout views and nine administration views. A view can use a parameterized route for its detail state.
+Persian RTL frontend for the existing HomeAksoria Django application. It implements eight storefront views, customer account and checkout views, and dedicated authentication pages. The nine administration views now run in the independent admin application. A view can use a parameterized route for its detail state.
 
 ## Run locally
 
@@ -25,7 +25,7 @@ Set `DJANGO_API_URL` to the existing backend's server-reachable versioned base, 
 - `src/app/tokens.css` contains the provisional palette, font and visual effects. The [Figma mapping](../docs/FIGMA_SCREEN_MAPPING.md) records the geometric reference.
 - `tests/storefront.test.mjs` covers page rendering, no page-level horizontal scroll at the five brief viewport sizes plus 320 and 1280 px, Persian search, favorites, checkout and permission checks.
 
-Private requests use the access token server-side with caching disabled. The backend rechecks authorization and validation for each operation. An expired access token can be renewed from the sign-in screen while its refresh token remains valid. Payment status is read from the backend; the test scenario control calls the existing mock endpoint. No real gateway was enabled.
+Private requests use the access token server-side with caching disabled. The backend rechecks authorization and validation for each operation. Redux restores the session from Django and renews an expired access token while its refresh token remains valid. Payment status is read from the backend; the test scenario control calls the existing mock endpoint. No real gateway was enabled.
 
 ## Assets and current limits
 
@@ -37,4 +37,8 @@ Set `DJANGO_API_URL` in `.env.local` to the Django API base reachable **from Nex
 
 A missing API base produces a connection error. Set `WOODZY_SHOWCASE=1` explicitly to use the showcase catalog under `next dev`. Production builds never use that catalog. Allow the mock payment UI only for an isolated backend configured with `PAYMENT_MODE=test` by setting `WOODZY_TEST_PAYMENTS=1`; keep it disabled on the public storefront.
 
-The BFF keeps the access token and rotating refresh token in HttpOnly cookies. Use **تمدید نشست** on the sign-in screen after an access token expires. Logout revokes the backend refresh token before clearing the cookies. Use HTTPS in production so secure cookies can be sent.
+The BFF keeps the access token and rotating refresh token in HttpOnly cookies. Session restoration and rotation use Django through the server-only BFF. Logout revokes the backend refresh token before clearing the cookies. Use HTTPS in production so secure cookies can be sent.
+
+See the [architecture and release runbook](../docs/WOODZYHOME_FRONTEND_ARCHITECTURE.md) for guest-cart reconciliation, the admin app, and the combined Playwright test configuration. Run the redirect unit tests with Node 22+ using `node --test tests/redirect-path.test.mjs`.
+
+See the [RTK Query refactor report](../docs/WOODZYHOME_RTK_QUERY.md) for the dashboard request measurements, cache policy, SSR boundaries and endpoint coverage. Run the frontend unit suite with Node 22+ using `node --test tests/{redirect-path,credentials,guest-cart-storage}.test.mjs`.

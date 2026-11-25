@@ -1,0 +1,21 @@
+import type { GuestLine } from "./state";
+
+function isCartLine(value: unknown): value is GuestLine {
+  if (!value || typeof value !== "object") return false;
+  const line = value as Partial<GuestLine>;
+  return typeof line.id === "number" && Number.isSafeInteger(line.id) && line.id > 0 &&
+    typeof line.title === "string" && typeof line.slug === "string" && typeof line.quantity === "number" &&
+    Number.isInteger(line.quantity) && line.quantity >= 1 && line.quantity <= 99 &&
+    (line.unitPriceToman === undefined || (typeof line.unitPriceToman === "number" &&
+      Number.isFinite(line.unitPriceToman) && line.unitPriceToman >= 0));
+}
+
+export function savedGuestLines(value: unknown): GuestLine[] {
+  if (!Array.isArray(value)) return [];
+  const lines = new Map<number, GuestLine>();
+  for (const entry of value as unknown[]) {
+    if (isCartLine(entry)) lines.set(entry.id, entry);
+    if (lines.size === 100) break;
+  }
+  return [...lines.values()];
+}

@@ -9,7 +9,7 @@ from accounts.models import User
 from core.admin_api import audit
 from products.selectors import visible_products
 from .models import Address, CartItem
-from .selectors import owned_addresses, owned_cart_items
+from .selectors import cart_items, owned_addresses, owned_cart_items
 
 
 class CartStockConflict(APIException):
@@ -128,3 +128,13 @@ def cart_summary(queryset):
     )
     counts = eligible.aggregate(available_item_count=Count('pk'), subtotal=Sum(line_total, default=0))
     return {**counts, 'currency': settings.CURRENCY}
+
+
+@transaction.atomic
+def merge_guest_cart_item(user, product_id, quantity):
+    account = lock_customer(user)
+    existing = cart_items(account).filter(product_id=product_id).first()
+    if existing and existing.quantity >= quantity:
+        return existing
+    item, _ = upsert_cart_item(account, product_id, quantity)
+    return item

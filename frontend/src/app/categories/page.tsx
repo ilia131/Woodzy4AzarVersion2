@@ -1,5 +1,5 @@
 import { pageMetadata } from "@/lib/seo";
-import { CategoryDirectory } from "@/components/interactive";
+import { CategoryDirectory } from "@/features/categories/directory";
 import { Advantages, Crumbs, LinkButton, Picture } from "@/components/storefront";
 import { categories } from "@/lib/catalog";
 export const dynamic = "force-dynamic";

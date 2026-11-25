@@ -1,5 +1,8 @@
+export { Panel } from "@/shared/ui/panel";
+import { DataTable, type Columns } from "@/shared/ui/data-table";
+export { DataTable, value } from "@/shared/ui/data-table";
 import Link from "next/link";
-import { renewSession } from "@/app/actions";
+import { RenewSessionButton } from "@/features/auth/customer-auth";
 import type { ReactNode } from "react";
 import { mutate } from "@/app/account-actions";
 import { Crumbs, LinkButton } from "./storefront";
@@ -8,17 +11,7 @@ import { BackendError, list, type Row } from "@/lib/private-api";
 import { first, number } from "@/lib/catalog";
 import type { Query } from "@/lib/types";
 
-export type Columns = [key: string, label: string][];
 export type Nav = readonly (readonly [slug: string, label: string])[];
-const status: Record<string, string> = { pending_payment: "در انتظار پرداخت", paid: "پرداخت‌شده", processing: "در حال آماده‌سازی", cancelled: "لغوشده", expired: "منقضی‌شده", completed: "تکمیل‌شده", succeeded: "موفق", failed: "ناموفق", pending: "در انتظار", requires_review: "نیاز به بررسی", available: "موجود", out_of_stock: "ناموجود", not_visible: "پنهان", insufficient_stock: "موجودی ناکافی" };
-export function value(row: Row, key: string): string {
-  const item = key.split(".").reduce<unknown>((current, part) => current && typeof current === "object" ? (current as Row)[part] : undefined, row);
-  if (item == null || item === "") return "—";
-  if (typeof item === "boolean") return item ? "بله" : "خیر";
-  if (typeof item === "number") return number.format(item);
-  if (typeof item === "string") return status[item] ?? item;
-  return "—";
-}
 export function Feedback({ query }: { query: Query }) {
   const messages: Record<string, string> = { saved: "تغییرات ثبت شد.", registered: "حساب ساخته شد. اکنون وارد شوید.", "400": "اطلاعات فرم پذیرفته نشد. مقادیر را بررسی کنید.", "403": "مجوز انجام این عملیات را ندارید.", "404": "مورد درخواستی در دسترس نیست.", "409": "عملیات با وضعیت فعلی سازگار نیست. اطلاعات را دوباره بررسی کنید.", "429": "تعداد درخواست‌ها بیش از حد مجاز است.", "503": "این سرویس اکنون در دسترس نیست.", unavailable: "اتصال به سرویس برقرار نشد." };
   const key = first(query.feedback);
@@ -30,22 +23,11 @@ export function Workspace({ root, section, title, nav, children, query }: { root
     <div className="workspace-content"><Feedback query={query}/>{children}</div></div>
   </div>;
 }
-export function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="workspace-panel"><h2>{title}</h2>{children}</section>;
-}
 export function ServiceIssue({ error }: { error: unknown }) {
-  if (error instanceof BackendError && error.status === 401) return <div className="empty">برای دسترسی به اطلاعات حساب <Link href="/account/auth" className="inline-link">وارد شوید</Link>.<form action={renewSession}><button className="chips-button">تمدید نشست</button></form></div>;
+  if (error instanceof BackendError && error.status === 401) return <div className="empty">برای دسترسی به اطلاعات حساب <Link href="/login" className="inline-link">وارد شوید</Link>. <RenewSessionButton/></div>;
   if (error instanceof BackendError && error.status === 403) return <p className="empty">حساب شما مجوز مشاهدهٔ این بخش را ندارد.</p>;
   if (error instanceof BackendError && error.status === 404) return <p className="empty">اطلاعات درخواستی پیدا نشد.</p>;
   return <p className="empty">اتصال به سرویس برقرار نشد. کمی بعد دوباره تلاش کنید.</p>;
-}
-export function DataTable({ rows, columns, actions, caption }: { rows: Row[]; columns: Columns; actions?: (row: Row) => ReactNode; caption?: string }) {
-  if (!rows.length) return <p className="empty">موردی برای نمایش وجود ندارد.</p>;
-  return <div className="table-scroll" tabIndex={0}><table>
-    {caption && <caption>{caption}</caption>}
-    <thead><tr>{columns.map(([key, label]) => <th scope="col" key={key}>{label}</th>)}{actions && <th scope="col">عملیات</th>}</tr></thead>
-    <tbody>{rows.map((row, index) => <tr key={String(row.id ?? index)}>{columns.map(([key]) => <td key={key}>{value(row, key)}</td>)}{actions && <td>{actions(row)}</td>}</tr>)}</tbody>
-  </table></div>;
 }
 export async function ApiTable({ endpoint, columns, actions, page = 1, route }: { endpoint: string; columns: Columns; actions?: (row: Row) => ReactNode; page?: number; route?: string }) {
   try {

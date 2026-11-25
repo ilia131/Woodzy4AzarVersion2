@@ -31,3 +31,5 @@ id_ed25519
 playwright-report/
 test-results/
 .DS_Store
+admin-frontend/src/shared/
+**/next-env.d.ts

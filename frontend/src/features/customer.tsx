@@ -1,8 +1,11 @@
+import { Dashboard } from "@/features/dashboard/dashboard";
+import { dashboardRevision } from "@/lib/dashboard-revision";
+import { orderColumns, paymentColumns } from "@/features/dashboard/columns";
+export { orderColumns, paymentColumns } from "@/features/dashboard/columns";
 import Link from "next/link";
 import { RecoveryForms, StoreFeedback } from "@/components/store-forms";
-import { renewSession, signIn, signOut } from "@/app/actions";
-import { register } from "@/app/account-actions";
-import { ApiTable, DataTable, FieldInput, MutationForm, Panel, ServiceIssue, value } from "@/components/workspace";
+import { CredentialsForm, RouteGate } from "@/features/auth/customer-auth";
+import { ApiTable, DataTable, MutationForm, Panel, ServiceIssue, value } from "@/components/workspace";
 import type { Field } from "./operations";
 import { authorized, list, type Row } from "@/lib/private-api";
 import { first, number } from "@/lib/catalog";
@@ -10,22 +13,12 @@ import type { Query } from "@/lib/types";
 
 export const accountNav = [["auth", "ورود و ثبت‌نام"], ["recovery", "بازیابی گذرواژه"], ["dashboard", "داشبورد"], ["profile", "پروفایل و آدرس‌ها"], ["orders", "سفارش‌ها"], ["activity", "پرداخت‌ها و دیدگاه‌ها"]] as const;
 
-const credentials: Field[] = [
-  { name: "phone", label: "شماره موبایل", type: "tel", required: true },
-  { name: "password", label: "گذرواژه", type: "password", required: true },
-];
 export function AuthForms({ query }: { query: Query }) {
-  return <>
-    <Panel title="ورود"><form action={renewSession}><button className="chips-button">تمدید نشست</button></form>
-      {query.login === "expired" && <p role="status">نشست منقضی شده است. دوباره وارد شوید.</p>}
-      {query.login === "refresh-unavailable" && <p role="alert">تمدید نشست در دسترس نیست.</p>}
-      {query.login === "logout-unavailable" && <p role="alert">پایان نشست در سرور تأیید نشد. دوباره تلاش کنید.</p>}<p>{query.login === "invalid" && "شماره موبایل یا گذرواژه معتبر نیست."}{query.login === "limited" && "تعداد درخواست‌های ورود زیاد است."}</p><form className="workspace-form" action={signIn}>
-      {credentials.map(field => <FieldInput key={field.name} field={field}/>)}<input name="destination" type="hidden" value="/account/dashboard"/><button className="button">ورود</button>
-    </form><Link href="/account/recovery" className="inline-link">گذرواژه را فراموش کرده‌اید؟</Link></Panel>
-    <Panel title="ثبت‌نام"><form className="workspace-form" action={register}>
-      {credentials.map(field => <FieldInput key={field.name} field={field}/>)}<FieldInput field={{ name: "first_name", label: "نام" }}/><FieldInput field={{ name: "last_name", label: "نام خانوادگی" }}/><button className="button">ساخت حساب</button>
-    </form></Panel>
-  </>;
+  return <RouteGate guest destination={first(query.next)}>
+    <Panel title="ورود"><CredentialsForm mode="login" next={first(query.next)}/>
+      <Link href="/forgot-password">گذرواژه را فراموش کرده‌اید؟</Link></Panel>
+    <Panel title="ثبت‌نام"><CredentialsForm mode="register" next={first(query.next)}/></Panel>
+  </RouteGate>;
 }
 export async function Recovery({ query }: { query: Query }) {
   let loggedIn = false;
@@ -35,28 +28,15 @@ export async function Recovery({ query }: { query: Query }) {
     { name: "password", label: "گذرواژه جدید", type: "password", required: true },
   ]}/> : <Link href="/account/auth" className="inline-link">ورود به حساب</Link>}</Panel>;
 }
-export async function Dashboard() {
-  const [info, orders]: [Row, { count: number }] = await Promise.all([authorized("dashboard/overview/"), authorized("orders/?page_size=1")]);
-  return <><Panel title={"خوش آمدید " + ((info.profile as Row).first_name || "")}>
-    <div className="metric-grid">{[["favorite_count", "علاقه‌مندی"], ["reviews.count", "دیدگاه"], ["notifications.unread_count", "اعلان خوانده‌نشده"]].map(([key, label]) => <Link href={key === "favorite_count" ? "/favorites" : key === "reviews.count" ? "/account/activity" : "#notifications"} key={key}><strong>{value(info, key)}</strong>{label}</Link>)}</div>
-    <form action={signOut}><button className="chips-button">خروج از حساب</button></form></Panel>
-    <div id="notifications"><Panel title="اعلان‌ها"><ApiTable endpoint="dashboard/notifications/" columns={[["title","عنوان"],["body","پیام"],["is_read","دیده شده"]]}/></Panel></div>
-    <Panel title="سفارش‌های اخیر"><p>تعداد کل سفارش‌ها {number.format(orders.count)}</p><ApiTable endpoint="orders/?page_size=5" columns={orderColumns} actions={row => <Link href={"/account/orders?id=" + row.id}>جزئیات</Link>}/></Panel>
-    <Panel title="پرداخت‌های اخیر"><ApiTable endpoint="payments/?page_size=5" columns={paymentColumns}/></Panel>
-    <Panel title="آدرس‌ها"><ApiTable endpoint="addresses/?page_size=5" columns={[["city","شهر"],["address_line","نشانی"],["is_default","پیش‌فرض"]]}/></Panel>
-    <Panel title="جست‌وجوهای اخیر"><ApiTable endpoint="dashboard/searches/" columns={[["term","عبارت"]]}/></Panel>
-    <Panel title="علاقه‌مندی‌های اخیر"><ApiTable endpoint="dashboard/favorites/?page_size=5" columns={[["title","محصول"]]} actions={row => <Link href={"/products/" + encodeURIComponent(String(row.slug))}>مشاهده محصول</Link>}/></Panel>
-    <Panel title="بازدیدهای اخیر"><ApiTable endpoint="dashboard/views/" columns={[["product.title","محصول"],["viewed_at","زمان"]]}/></Panel>
-  </>;
-}
 const addressFields = (row: Row = {}): Field[] => [
   { name: "label", label: "عنوان آدرس" }, { name: "recipient_name", label: "گیرنده", required: true },
   { name: "recipient_phone", label: "شماره گیرنده", type: "tel", required: true }, { name: "province", label: "استان", required: true },
   { name: "city", label: "شهر", required: true }, { name: "postal_code", label: "کد پستی", required: true },
   { name: "address_line", label: "نشانی", type: "textarea", required: true }, { name: "is_default", label: "آدرس پیش‌فرض", type: "checkbox" },
 ].map(f => ({ ...f, value: row[f.name] as string | boolean | undefined })) as Field[];
-export async function Profile() {
-  const [person, addresses] = await Promise.all([authorized("auth/me/"), list("addresses/")]);
+export async function Profile({ query }: { query: Query }) {
+  const page = readPage(query);
+  const [person, addresses] = await Promise.all([authorized("auth/me/"), list("addresses/?page=" + page)]);
   return <><Panel title="مشخصات حساب"><p dir="ltr">{person.phone}</p><MutationForm operation="profile" returnTo="/account/profile" label="ذخیره مشخصات" fields={[
     { name: "first_name", label: "نام", value: person.first_name }, { name: "last_name", label: "نام خانوادگی", value: person.last_name },
     { name: "email", label: "ایمیل", type: "email", value: person.email },
@@ -64,11 +44,12 @@ export async function Profile() {
     {addresses.rows.map(a => <details key={String(a.id)}><summary>{String(a.label || a.city)} · {String(a.address_line)} {Boolean(a.is_default) && " (پیش‌فرض)"}</summary>
       <MutationForm operation="editAddress" id={String(a.id)} returnTo="/account/profile" label="ذخیره آدرس" fields={addressFields(a)}/>
       <MutationForm operation="removeAddress" id={String(a.id)} returnTo="/account/profile" label="حذف آدرس"/></details>)}
-    <h3>آدرس جدید</h3><MutationForm operation="addAddress" returnTo="/account/profile" label="ثبت آدرس" fields={addressFields()}/>
+    {(addresses.previous || addresses.next) && <nav className="pagination" aria-label="صفحه‌بندی آدرس‌ها">
+      {addresses.previous && <Link href={"?page=" + (page - 1)}>صفحه قبل</Link>}
+      {addresses.next && <Link href={"?page=" + (page + 1)}>صفحه بعد</Link>}
+    </nav>}<h3 id="addresses">آدرس جدید</h3><MutationForm operation="addAddress" returnTo="/account/profile" label="ثبت آدرس" fields={addressFields()}/>
   </Panel></>;
 }
-export const orderColumns: [string, string][] = [["order_number","شماره سفارش"],["status","وضعیت"],["total_amount","مبلغ"],["currency","واحد"],["created_at","تاریخ"]];
-export const paymentColumns: [string, string][] = [["id","شناسه"],["order","سفارش"],["provider","درگاه"],["amount","مبلغ"],["currency","واحد"],["status","وضعیت"]];
 export async function Orders({ query }: { query: Query }) {
   const id = first(query.id);
   if (!/^\d+$/.test(id)) return <Panel title="سفارش‌های من"><ApiTable endpoint="orders/" columns={orderColumns} page={readPage(query)} route="/account/orders" actions={order => <Link className="inline-link" href={"/account/orders?id=" + order.id}>جزئیات</Link>}/></Panel>;
@@ -96,8 +77,8 @@ export async function customerSection(section: string, query: Query) {
     switch (section) {
       case "auth": return <AuthForms query={query}/>;
       case "recovery": return await Recovery({ query });
-      case "dashboard": return await Dashboard();
-      case "profile": return await Profile();
+      case "dashboard": return <Dashboard version={await dashboardRevision()}/>;
+      case "profile": return await Profile({ query });
       case "orders": return await Orders({ query });
       case "activity": return await Activity({ query });
     }

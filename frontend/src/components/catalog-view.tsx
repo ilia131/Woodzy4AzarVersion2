@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { categories, categoryChildren, first, number, popularSearches, products, queryParams, recentSearches, suggestedCategories } from "@/lib/catalog";
@@ -23,12 +24,12 @@ export async function CatalogView({ path, query, selected, search = false }: { p
     <Crumbs trail={selected ? [["دسته‌بندی‌ها", "/categories"], [title]] : [[title]]}/>
     <section className={`catalog-hero ${selected ? "category-hero" : ""}`}>
       <div><h1>{title}</h1><p>{search ? "نام محصول یا دسته‌بندی دلخواهتان را وارد کنید." : selected?.description || "مبلمان، میز، صندلی و جزئیات دکور را برای خانه‌تان مرور کنید."}</p>
-      {search && <form action="/search" className="search-form" role="search"><label className="field"><Search size={19}/><input name="q" aria-label="عبارت جست‌وجو" defaultValue={phrase} minLength={2} maxLength={120} required placeholder="مثلاً صندلی چوبی"/></label><button className="button">جست‌وجو</button></form>}
+      {search && <Form action="/search" className="search-form" role="search"><label className="field"><Search size={19}/><input name="q" aria-label="عبارت جست‌وجو" defaultValue={phrase} minLength={2} maxLength={120} required placeholder="مثلاً صندلی چوبی"/></label><button className="button">جست‌وجو</button></Form>}
       {children.length > 0 && <div className="chips">{children.map(c => <Link key={c.id} href={"/categories/" + encodeURIComponent(c.slug)}>{c.name}</Link>)}</div>}</div>
       {selected && <Picture src={selected.image} alt=""/>}
     </section>
-    <div className="catalog-filters"><form action={path} id="catalog-filter">
-      {search && <input name="q" type="hidden" value={phrase}/>}</form>
+    <div className="catalog-filters"><Form action={path} id="catalog-filter">
+      {search && <input name="q" type="hidden" value={phrase}/>}</Form>
       <div className="catalog-toolbar"><span>{search && phrase ? `«${phrase}» · ` : ""}{number.format(list.count)} محصول</span>
       <label>مرتب‌سازی <select form="catalog-filter" name="ordering" defaultValue={first(query.ordering)}>{sorts.map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label></div>
       <div className="catalog-layout">

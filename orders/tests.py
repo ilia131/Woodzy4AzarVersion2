@@ -199,3 +199,20 @@ class ConcurrentCommerceTests(ConcurrentCommerceCase):
                                                (self.user, self.user)), [201, 201])
         self.assertEqual(Address.objects.filter(user=self.user).count(), 2)
         self.assertEqual(Address.objects.filter(user=self.user, is_default=True).count(), 1)
+
+
+class GuestCartMergeTests(CatalogTestCase):
+    def test_merge_requires_ownership_and_is_repeatable(self):
+        url = '/api/v1/cart/merge-item/'
+        payload = {'product_id': self.product.pk, 'quantity': 3}
+        self.assertEqual(self.client.post(url, payload, format='json').status_code, 401)
+        shopper = self.user(1)
+        other = self.user(2)
+        CartItem.objects.create(user=other, product=self.product, quantity=1)
+        self.client.force_authenticate(shopper)
+        for _ in range(2):
+            self.assertEqual(self.client.post(url, payload, format='json').status_code, 200)
+        response = self.client.post(url, {**payload, 'quantity': 2}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(CartItem.objects.get(user=shopper, product=self.product).quantity, 3)
+        self.assertEqual(CartItem.objects.get(user=other, product=self.product).quantity, 1)

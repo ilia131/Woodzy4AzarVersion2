@@ -28,11 +28,11 @@ function PublicForm({ flow, label, fields }: { flow: Flow; label: string; fields
     <button className="button">{label}</button>
   </form>;
 }
-export function RecoveryForms({ authenticated }: { authenticated: boolean }) {
+export function RecoveryForms({ authenticated, mode }: { authenticated: boolean; mode?: "recovery" | "reset" }) {
   if (demo) return <p>بازیابی گذرواژه به اتصال فروشگاه و تنظیم سرویس ایمیل نیاز دارد.</p>;
   return <>
-    <h3>درخواست بازیابی</h3><PublicForm flow="recovery" label="درخواست کد بازیابی" fields={[phone, email]}/>
-    <h3>ثبت گذرواژهٔ جدید</h3><PublicForm flow="reset" label="ثبت گذرواژهٔ جدید" fields={[phone, code, { ...password, label: "گذرواژهٔ جدید" }]}/>
+    {mode !== "reset" && <><h3>درخواست بازیابی</h3><PublicForm flow="recovery" label="درخواست کد بازیابی" fields={[phone, email]}/></>}
+    {mode !== "recovery" && <><h3>ثبت گذرواژهٔ جدید</h3><PublicForm flow="reset" label="ثبت گذرواژهٔ جدید" fields={[phone, code, { ...password, label: "گذرواژهٔ جدید" }]}/></>}
     {authenticated && <><h3>تأیید ایمیل برای بازیابی</h3>
       <PublicForm flow="enroll" label="ارسال کد تأیید ایمیل" fields={[email, { ...password, label: "گذرواژهٔ فعلی" }]}/>
       <PublicForm flow="verify" label="تأیید ایمیل بازیابی" fields={[code]}/>

@@ -1,3 +1,4 @@
+import { RouteGate } from "@/features/auth/customer-auth";
 import { notFound } from "next/navigation";
 import { ConnectionRequired, Workspace } from "@/components/workspace";
 import { accountNav, customerSection } from "@/features/customer";
@@ -14,5 +15,6 @@ export default async function Page({ params, searchParams }: Props) {
   const screen = accountNav.find(([slug]) => slug === section);
   if (!screen) notFound();
   const showConnection = demo && section !== "auth" && section !== "recovery";
-  return <Workspace root="/account" section={section} title={screen[1]} nav={accountNav} query={query}>{showConnection ? <ConnectionRequired/> : await customerSection(section, query)}</Workspace>;
+  const content = <Workspace root="/account" section={section} title={screen[1]} nav={accountNav} query={query}>{showConnection ? <ConnectionRequired/> : await customerSection(section, query)}</Workspace>;
+  return section === "auth" ? content : <RouteGate>{content}</RouteGate>;
 }

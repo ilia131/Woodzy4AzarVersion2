@@ -19,8 +19,8 @@ from .services import change_password, register, update_profile
 class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ('id', 'phone', 'first_name', 'last_name', 'email', 'avatar', 'date_joined', 'is_active', 'phone_verified_at')
-        read_only_fields = ('phone', 'date_joined', 'is_active', 'phone_verified_at')
+        fields = ('id', 'phone', 'first_name', 'last_name', 'email', 'avatar', 'date_joined', 'is_active', 'phone_verified_at', 'is_staff')
+        read_only_fields = ('phone', 'date_joined', 'is_active', 'phone_verified_at', 'is_staff')
 
 
     def update(self, instance, validated_data):

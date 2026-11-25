@@ -35,5 +35,6 @@ export async function submitStoreForm(flow: keyof typeof flows, form: FormData) 
       if (error instanceof BackendError) result = String(error.status);
     }
   }
-  redirect(path + "?store=" + encodeURIComponent(result) + anchor);
+  const destination = flow === "recovery" ? (result === "recovery" ? "/reset-password" : "/forgot-password") : flow === "reset" ? "/reset-password" : path;
+  redirect(destination + "?store=" + encodeURIComponent(result) + anchor);
 }

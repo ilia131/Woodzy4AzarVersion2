@@ -8,7 +8,8 @@ export const demo = !apiBase && process.env.NODE_ENV !== "production" && process
 export const first = (value?: string | string[]) => Array.isArray(value) ? value[0] ?? "" : value ?? "";
 export const normalize = (s: string) => s.replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, " ").replace(/\s+/g, " ").trim().toLocaleLowerCase("fa");
 export const number = new Intl.NumberFormat("fa-IR");
-export const toman = (price: string) => number.format(Number(price) / (demo || (process.env.STORE_CURRENCY ?? "IRR") === "IRR" ? 10 : 1)) + " تومان";
+export const priceInToman = (price: string) => Number(price) / (demo || (process.env.STORE_CURRENCY ?? "IRR") === "IRR" ? 10 : 1);
+export const toman = (price: string) => number.format(priceInToman(price)) + " تومان";
 
 export async function api(path: string, init?: RequestInit): Promise<Response> {
   if (!apiBase) throw new Error("Django API is not configured.");

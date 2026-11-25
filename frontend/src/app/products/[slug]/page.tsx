@@ -1,9 +1,9 @@
 import { asMetadata, SEOJsonLd } from "@/lib/seo";
-import { addToCart } from "@/app/actions";
+import { AddToCart } from "@/features/cart/guest-cart";
 import { notFound } from "next/navigation";
-import { Gallery } from "@/components/interactive";
+import { Gallery } from "@/features/products/gallery";
 import { Crumbs, FavoriteButton, Heading, ProductGrid } from "@/components/storefront";
-import { category, collection, favoriteIds, first, number, product, reviews, toman } from "@/lib/catalog";
+import { category, collection, favoriteIds, first, number, product, reviews, toman, priceInToman } from "@/lib/catalog";
 import type { Query } from "@/lib/types";
 import Link from "next/link";
 
@@ -38,7 +38,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
         <div className="price-line"><strong>{toman(item.effective_price)}</strong>{item.discount_price && <s>{toman(item.price)}</s>}</div>
         <p className={item.in_stock ? "in-stock" : "availability"}>{item.in_stock ? "موجود" : "ناموجود"}</p>
         <div className="detail-actions">
-          <form action={addToCart}><input type="hidden" name="slug" value={item.slug}/><label>تعداد <input name="quantity" type="number" min="1" max="99" defaultValue="1" required/></label><button className="button" disabled={!item.in_stock}>افزودن به سبد خرید</button></form>
+          <AddToCart line={{ id: item.id, slug: item.slug, title: item.title, unitPriceToman: priceInToman(item.effective_price) }} inStock={item.in_stock}/>
           {cartStatus && <p role="status">{cartStatus === "saved" ? "محصول در سبد خرید ثبت شد." : cartStatus === "demo" ? "سبد خرید پس از اتصال به فروشگاه فعال می‌شود." : "ثبت در سبد خرید ممکن نبود. موجودی و تعداد را بررسی کنید."}</p>}
         </div>
         <div className="product-favorite"><FavoriteButton id={item.id} remove={favorites.has(item.id)}/><span>{favorites.has(item.id) ? "حذف از علاقه‌مندی‌ها" : "افزودن به علاقه‌مندی‌ها"}</span></div>

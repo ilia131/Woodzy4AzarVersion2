@@ -1,3 +1,5 @@
+import { GuestCart, ReconcileCart } from "@/features/cart/guest-cart";
+import { RouteGate } from "@/features/auth/customer-auth";
 import { notFound } from "next/navigation";
 import { ConnectionRequired, Workspace } from "@/components/workspace";
 import { checkoutNav, checkoutSection } from "@/features/checkout";
@@ -14,5 +16,8 @@ export default async function Page({ params, searchParams }: Props) {
   const screen = checkoutNav.find(([slug]) => slug === section);
   if (!screen) notFound();
   const showConnection = demo;
-  return <Workspace root="/checkout" section={section} title={screen[1]} nav={checkoutNav} query={query}>{showConnection ? <ConnectionRequired/> : await checkoutSection(section, query)}</Workspace>;
+  const sectionContent = showConnection ? <ConnectionRequired/> : await checkoutSection(section, query);
+  const content = section === "cart" ? <GuestCart>{sectionContent}</GuestCart> :
+    <RouteGate>{section === "details" ? <ReconcileCart>{sectionContent}</ReconcileCart> : sectionContent}</RouteGate>;
+  return <Workspace root="/checkout" section={section} title={screen[1]} nav={checkoutNav} query={query}>{content}</Workspace>;
 }

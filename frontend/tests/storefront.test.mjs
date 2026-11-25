@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
 const base = process.env.WOODZY_TEST_URL ?? "http://localhost:3000";
+const adminBase = process.env.WOODZY_TEST_ADMIN_URL ?? "http://localhost:3001";
 const live = Boolean(process.env.WOODZY_TEST_STAFF_PHONE && process.env.WOODZY_TEST_STAFF_PASSWORD);
 const product = live ? "/products/qa-sofa" : "/products/arta-sofa";
 const paths = [
@@ -19,6 +20,9 @@ before(async () => {
   if (live) {
     const page = await browser.newPage();
     await login(page);
+    await page.goto(adminBase + "/login");
+    await fillLogin(page, process.env.WOODZY_TEST_STAFF_PHONE, process.env.WOODZY_TEST_STAFF_PASSWORD);
+    await page.waitForURL(adminBase + "/admin/overview");
     staffState = await page.context().storageState();
     await page.close();
   }
@@ -26,22 +30,25 @@ before(async () => {
 after(async () => browser?.close());
 
 async function login(page, { phone, password } = { phone: process.env.WOODZY_TEST_STAFF_PHONE, password: process.env.WOODZY_TEST_STAFF_PASSWORD }) {
-  await page.goto(base + "/account/auth");
-  const panel = page.getByRole("heading", { name: "ورود", exact: true }).locator("..");
-  await panel.getByLabel("شماره موبایل").fill(phone);
-  await panel.getByLabel("گذرواژه").fill(password);
-  await panel.getByRole("button", { name: "ورود", exact: true }).click();
+  await page.goto(base + "/login");
+  await fillLogin(page, phone, password);
   await page.waitForURL("**/account/dashboard");
   await page.getByText("خوش آمدید", { exact: false }).waitFor();
 }
+async function fillLogin(page, phone, password) {
+  await page.getByLabel("شماره موبایل", { exact: true }).fill(phone);
+  await page.getByLabel("گذرواژه", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "ورود", exact: true }).click();
+}
 
 for (const route of paths) {
-  test("RTL, route and responsive geometry " + route, async () => {
+  test("RTL, route and responsive geometry " + route, { skip: !live && route.startsWith("/admin/") }, async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, storageState: staffState });
     const failures = [];
     page.on("pageerror", error => failures.push(error.message));
     try {
-      const response = await page.goto(base + route);
+      const admin = route.startsWith("/admin/");
+      const response = await page.goto((admin ? adminBase : base) + route);
       assert.equal(response?.status(), 200);
       assert.equal(await page.locator("html").getAttribute("lang"), "fa");
       assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
@@ -52,8 +59,10 @@ for (const route of paths) {
         await page.setViewportSize({ width, height });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Horizontal overflow at " + width);
         assert.ok(await page.locator("main h1").isVisible());
-        assert.equal(await page.locator(".mobile-nav").isVisible(), width <= 760);
-        assert.equal(await page.locator(".nav-inner").isVisible(), width > 760);
+        if (!admin) {
+          assert.equal(await page.locator(".mobile-nav").isVisible(), width <= 760);
+          assert.equal(await page.locator(".nav-inner").isVisible(), width > 760);
+        }
       }
       assert.deepEqual(failures, []);
     } finally { await page.close(); }
@@ -68,9 +77,17 @@ test("RTL category filters and autocomplete", async () => {
     await page.getByText("دسته‌بندی مطابق جست‌وجو پیدا نشد.").waitFor();
     await page.getByLabel("جست‌وجوی محصولات", { exact: true }).fill("مبل");
     await page.getByRole("list", { name: "پیشنهادهای جست‌وجو" }).waitFor();
+    await page.evaluate(() => { window.woodzyNavigationMarker = true; });
     await page.getByLabel("جست‌وجوی محصولات", { exact: true }).press("Enter");
     await page.waitForURL("**/search?*");
     await page.getByRole("heading", { name: "نتایج جست‌وجو" }).waitFor();
+    assert.equal(await page.evaluate(() => window.woodzyNavigationMarker), true);
+    await page.getByLabel("حداقل قیمت", { exact: false }).fill("1");
+    await page.getByRole("button", { name: "اعمال فیلتر و مرتب‌سازی" }).click();
+    await page.waitForURL(url => url.searchParams.get("min_price") === "1");
+    assert.equal(await page.evaluate(() => window.woodzyNavigationMarker), true);
+    await page.goBack();
+    await page.waitForURL(url => !url.searchParams.has("min_price"));
   } finally { await page.close(); }
 });
 
@@ -121,7 +138,7 @@ test("isolated Django checkout and verified mock payment", { skip: !live }, asyn
     await page.getByRole("cell", { name: "موفق", exact: true }).waitFor();
     await page.goto(base + "/account/orders");
     await page.getByRole("cell", { name: "پرداخت‌شده" }).first().waitFor();
-    await page.goto(base + "/admin/orders");
+    await page.goto(adminBase + "/admin/orders");
     await page.getByRole("link", { name: "جزئیات", exact: true }).first().click();
     await page.getByRole("button", { name: "شروع آماده‌سازی" }).click();
     await page.getByRole("cell", { name: "در حال آماده‌سازی", exact: true }).waitFor();
@@ -137,7 +154,7 @@ test("Django profile edit and inventory ledger adjustment", { skip: !live }, asy
     await page.getByLabel("نام", { exact: true }).fill("آزمایش فروشگاه");
     await page.getByRole("button", { name: "ذخیره مشخصات" }).click();
     await page.getByRole("status").filter({ hasText: "تغییرات ثبت شد" }).waitFor();
-    await page.goto(base + "/admin/inventory");
+    await page.goto(adminBase + "/admin/inventory");
     await page.getByRole("link", { name: "انتخاب کالا" }).first().click();
     await page.getByLabel("تغییر تعداد (مثبت یا منفی)").fill("3");
     await page.getByRole("button", { name: "ثبت تغییر موجودی" }).click();
@@ -150,9 +167,13 @@ test("Django prevents customer access to admin catalog", { skip: !live || !proce
   const page = await browser.newPage();
   try {
     await login(page, { phone: process.env.WOODZY_TEST_CUSTOMER_PHONE, password: process.env.WOODZY_TEST_CUSTOMER_PASSWORD });
-    await page.goto(base + "/admin/products");
-    await page.getByText("حساب شما مجوز مشاهدهٔ این بخش را ندارد.").waitFor();
+    await page.goto(adminBase + "/admin/products");
+    await page.waitForURL("**/login?next=*");
+    await fillLogin(page, process.env.WOODZY_TEST_CUSTOMER_PHONE, process.env.WOODZY_TEST_CUSTOMER_PASSWORD);
+    await page.getByRole("alert").filter({ hasText: "دسترسی به این برنامه تأیید نشد" }).waitFor();
+    assert.ok(!(await page.context().cookies()).some(cookie => cookie.name === "woodzy-admin-refresh"));
     assert.equal(await page.getByRole("table").count(), 0);
+    assert.equal((await page.request.get(base + "/admin/products")).status(), 404);
   } finally { await page.close(); }
 });
 
@@ -160,7 +181,7 @@ test("Django admin category, product and SEO creation", { skip: !live }, async (
   const page = await browser.newPage({ storageState: staffState });
   const key = Date.now().toString(36);
   try {
-    await page.goto(base + "/admin/categories");
+    await page.goto(adminBase + "/admin/categories");
     const category = page.locator("form").filter({ has: page.getByRole("button", { name: "ثبت دسته", exact: true }) });
     await category.getByLabel("نام", { exact: true }).fill("دسته آزمایشی " + key);
     await category.getByLabel("نشانی", { exact: true }).fill("qa-category-" + key);
@@ -168,7 +189,7 @@ test("Django admin category, product and SEO creation", { skip: !live }, async (
     await page.getByRole("status").filter({ hasText: "تغییرات ثبت شد" }).waitFor();
     await page.getByRole("cell", { name: "دسته آزمایشی " + key, exact: true }).waitFor();
 
-    await page.goto(base + "/admin/editor");
+    await page.goto(adminBase + "/admin/editor");
     const form = page.locator("form").filter({ has: page.getByRole("button", { name: "ذخیره محصول", exact: true }) });
     await form.getByLabel("عنوان", { exact: true }).fill("محصول آزمایشی " + key);
     await form.getByLabel("نشانی محصول").fill("qa-product-" + key);
@@ -194,12 +215,16 @@ test("Django registration, address CRUD and review moderation", { skip: !live },
   const password = "Local-QA-Registration-529!";
   const reviewTitle = "دیدگاه آزمایشی " + Date.now().toString(36);
   try {
-    await customer.goto(base + "/account/auth");
-    const register = customer.getByRole("heading", { name: "ثبت‌نام", exact: true }).locator("..");
+    await customer.goto(base + "/register");
+    const register = customer.locator("form").filter({ has: customer.getByRole("button", { name: "ساخت حساب", exact: true }) });
     await register.getByLabel("شماره موبایل").fill(phone);
-    await register.getByLabel("گذرواژه").fill(password);
+    await register.getByLabel("گذرواژه", { exact: true }).fill(password);
+    await register.getByLabel("تکرار گذرواژه").fill("different-password");
     await register.getByRole("button", { name: "ساخت حساب" }).click();
-    await customer.getByRole("status").filter({ hasText: "حساب ساخته شد" }).waitFor();
+    await customer.getByRole("alert").filter({ hasText: "تکرار گذرواژه یکسان نیست" }).waitFor();
+    await register.getByLabel("تکرار گذرواژه").fill(password);
+    await register.getByRole("button", { name: "ساخت حساب" }).click();
+    await customer.getByRole("status").filter({ hasText: "حساب ایجاد شد" }).waitFor();
     await login(customer, { phone, password });
 
     await customer.goto(base + "/account/profile");
@@ -223,7 +248,7 @@ test("Django registration, address CRUD and review moderation", { skip: !live },
     await customer.getByRole("button", { name: "ثبت دیدگاه", exact: true }).click();
     await customer.getByRole("cell", { name: reviewTitle }).waitFor();
 
-    await admin.goto(base + "/admin/settings");
+    await admin.goto(adminBase + "/admin/settings");
     const review = admin.getByRole("row").filter({ hasText: reviewTitle });
     await review.getByText("بررسی دیدگاه").click();
     await review.getByRole("button", { name: "تأیید دیدگاه", exact: true }).click();
@@ -252,16 +277,16 @@ test("Django rotates the browser session and logout revokes its refresh token", 
     await login(page);
     const before = (await page.context().cookies()).find(cookie => cookie.name === "woodzy-refresh");
     assert.ok(before?.httpOnly);
-    await page.goto(base + "/account/auth");
-    await page.getByRole("button", { name: "تمدید نشست" }).click();
-    await page.waitForURL("**/account/dashboard");
+    await page.context().clearCookies({ name: "woodzy-access" });
+    await page.reload();
+    await page.getByText("خوش آمدید", { exact: false }).waitFor();
     const after = (await page.context().cookies()).find(cookie => cookie.name === "woodzy-refresh");
     assert.ok(after?.httpOnly && after.value !== before.value);
     await page.getByRole("button", { name: "خروج از حساب" }).click();
-    await page.waitForURL("**/account/auth");
+    await page.waitForURL(base + "/");
     assert.ok(!(await page.context().cookies()).some(cookie => cookie.name === "woodzy-refresh"));
     await page.goto(base + "/account/dashboard");
-    await page.getByRole("link", { name: "وارد شوید" }).waitFor();
+    await page.waitForURL("**/login?next=*");
   } finally { await page.close(); }
 });
 
@@ -293,4 +318,99 @@ test("SEO metadata is server-rendered from Django with public discovery files", 
     assert.equal(robots.status(), 200);
     assert.match(await robots.text(), /Disallow: \/checkout/);
   } finally { await page.close(); }
+});
+
+test("Guest cart survives reload and login resumes protected checkout", { skip: !live }, async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(base + product);
+    await page.getByRole("button", { name: "افزودن به سبد خرید" }).click();
+    await page.getByRole("link", { name: "سبد خرید", exact: true }).click();
+    await page.getByRole("heading", { name: "کالاهای سبد مهمان" }).waitFor();
+    await page.getByLabel("تعداد", { exact: true }).fill("3");
+    await page.reload();
+    assert.equal(await page.getByLabel("تعداد", { exact: true }).inputValue(), "3");
+    await page.getByText("جمع تقریبی سبد مهمان:", { exact: false }).waitFor();
+    await page.getByRole("button", { name: "حذف کالا" }).click();
+    await page.getByText("سبد خرید خالی است.").waitFor();
+    await page.goto(base + product);
+    await page.getByRole("button", { name: "افزودن به سبد خرید" }).click();
+    await page.getByRole("link", { name: "سبد خرید", exact: true }).click();
+    await page.getByRole("link", { name: "ادامه خرید" }).click();
+    await page.waitForURL("**/login?next=/checkout");
+    await page.getByText("برای ادامه خرید و ثبت سفارش، ابتدا وارد حساب کاربری خود شوید.").waitFor();
+    await fillLogin(page, process.env.WOODZY_TEST_STAFF_PHONE, process.env.WOODZY_TEST_STAFF_PASSWORD);
+    await page.waitForURL("**/checkout/details");
+    await page.getByRole("button", { name: "انتقال کالاها و ادامه" }).click();
+    await page.getByRole("button", { name: "ثبت سفارش", exact: true }).waitFor();
+  } finally { await page.close(); }
+});
+
+test("Login rejects invalid credentials and normalizes an unsafe destination", { skip: !live }, async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(base + "/login?next=" + encodeURIComponent("/%2e%2e//outside.example"));
+    await fillLogin(page, process.env.WOODZY_TEST_STAFF_PHONE, "invalid-password");
+    await page.getByRole("alert").filter({ hasText: "شماره موبایل یا گذرواژه معتبر نیست" }).waitFor();
+    await fillLogin(page, process.env.WOODZY_TEST_STAFF_PHONE, process.env.WOODZY_TEST_STAFF_PASSWORD);
+    await page.waitForURL(base + "/account/dashboard");
+  } finally { await page.close(); }
+});
+
+test("An invalid refresh token clears the session and allows a fresh login", { skip: !live }, async () => {
+  const page = await browser.newPage();
+  try {
+    await login(page);
+    const context = page.context();
+    await context.clearCookies({ name: "woodzy-access" });
+    await context.addCookies([{ name: "woodzy-refresh", value: "invalid-refresh", url: base, httpOnly: true, sameSite: "Lax" }]);
+    await page.reload();
+    await page.waitForURL("**/login?next=*");
+    assert.ok(!(await context.cookies()).some(cookie => cookie.name === "woodzy-refresh"));
+  } finally { await page.close(); }
+});
+
+test("Dashboard is lazy, private and reuses its RTK Query cache across navigation", { skip: !live }, async () => {
+  const guest = await browser.newPage();
+  const staff = await browser.newPage({ storageState: staffState });
+  const dashboard = base + "/api/dashboard";
+  let reads = 0;
+  const countRead = request => { if (request.url() === dashboard) reads += 1; };
+  try {
+    guest.on("request", countRead);
+    await guest.goto(base + product);
+    await guest.getByRole("button", { name: "افزودن به سبد خرید" }).waitFor();
+    assert.equal(reads, 0, "public product view requested private dashboard data");
+    const response = await guest.request.get(dashboard);
+    assert.equal(response.status(), 401);
+    assert.match(response.headers()["cache-control"], /no-store/);
+    await guest.goto(base + "/account/dashboard");
+    await guest.waitForURL("**/login?next=*");
+    assert.equal(reads, 0, "guest account navigation started a dashboard request");
+
+    staff.on("request", countRead);
+    await staff.goto(base + "/account/dashboard");
+    await staff.getByText("خوش آمدید", { exact: false }).waitFor();
+    assert.equal(reads, 1, "the first dashboard visit should request one aggregate");
+    await staff.getByRole("link", { name: "ویرایش حساب" }).click();
+    await staff.getByRole("heading", { name: "مشخصات حساب", exact: true }).waitFor();
+    await staff.getByRole("navigation", { name: "بخش‌های مرتبط" }).getByRole("link", { name: "داشبورد" }).click();
+    await staff.getByText("خوش آمدید", { exact: false }).waitFor();
+    assert.equal(reads, 1, "revisiting within retention should reuse the authorized cache");
+    await staff.getByRole("link", { name: "ویرایش حساب" }).click();
+    await staff.getByLabel("نام", { exact: true }).fill("داشبورد به‌روز");
+    await staff.getByRole("button", { name: "ذخیره مشخصات" }).click();
+    await staff.getByRole("status").filter({ hasText: "تغییرات ثبت شد" }).waitFor();
+    await staff.getByRole("navigation", { name: "بخش‌های مرتبط" }).getByRole("link", { name: "داشبورد" }).click();
+    await staff.getByRole("heading", { name: "خوش آمدید داشبورد به‌روز" }).waitFor();
+    assert.equal(reads, 2, "profile mutation should invalidate the previous dashboard revision");
+    await staff.getByRole("button", { name: "خروج از حساب" }).click();
+    await staff.waitForURL(base + "/");
+    await staff.goto(base + "/account/dashboard");
+    await staff.waitForURL("**/login?next=*");
+    assert.equal(reads, 2, "logged-out navigation should not request or display old dashboard data");
+  } finally {
+    await guest.close();
+    await staff.close();
+  }
 });

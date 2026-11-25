@@ -15,7 +15,7 @@ from .serializers import (
 )
 from .services import (
     cart_summary, create_address, delete_address, edit_address, remove_cart_item, update_cart_quantity,
-    upsert_cart_item,
+    upsert_cart_item, merge_guest_cart_item,
 )
 
 
@@ -107,6 +107,17 @@ class CartItems(PrivateCommerceAPI, generics.GenericAPIView):
         data.is_valid(raise_exception=True)
         item, created = upsert_cart_item(request.user, **data.validated_data)
         return Response(self.get_serializer(item).data, status=201 if created else 200)
+
+
+class CartMergeItem(PrivateCommerceAPI, generics.GenericAPIView):
+    serializer_class = CartItemSerializer
+
+    @extend_schema(request=CartItemWriteSerializer, responses={200: CartItemSerializer})
+    def post(self, request):
+        data = CartItemWriteSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        item = merge_guest_cart_item(request.user, **data.validated_data)
+        return Response(self.get_serializer(item).data)
 
 
 class CartItemDetail(PrivateCommerceAPI, generics.GenericAPIView):

@@ -1,3 +1,4 @@
+import { CheckoutButton } from "@/features/cart/guest-cart";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { authorized, list, type Row } from "@/lib/private-api";
@@ -18,7 +19,7 @@ async function Cart({query}: {query: Query}) {
     <MutationForm operation="removeCart" id={String(row.id)} returnTo="/checkout/cart" label="حذف کالا"/>
   </div>}/>
   {(cart.previous || cart.next) && <nav className="pagination" aria-label="صفحه‌بندی">{cart.previous && <Link href={"?page=" + (page - 1)}>صفحه قبل</Link>}{cart.next && <Link href={"?page=" + (page + 1)}>صفحه بعد</Link>}</nav>}
-  <p>جمع کالاهای قابل خرید {toman(String(cart.summary.subtotal))}</p>{cart.summary.available_item_count > 0 && <LinkButton href="/checkout/details">ادامه خرید</LinkButton>}</Panel>;
+  <p>جمع کالاهای قابل خرید {toman(String(cart.summary.subtotal))}</p>{cart.summary.available_item_count > 0 && <CheckoutButton/>}</Panel>;
 }
 async function CheckoutDetails() {
   const [cart, addresses] = await Promise.all([authorized("cart/"), list("addresses/")]);
