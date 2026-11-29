@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /django-admin/
+Disallow: /account
+Disallow: /favorites
+Disallow: /checkout
+Disallow: /api/
+Sitemap: https://woodzyhome.ir/sitemap.xml

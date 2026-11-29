@@ -40,10 +40,10 @@ function Bootstrap({ admin }: { admin: boolean }) {
   return null;
 }
 
-export function AppProvider({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
+export function AppProvider({ children, admin = false, sessionPending }: { children: ReactNode; admin?: boolean; sessionPending: boolean }) {
   const [{ store, initial, queryClient }] = useState(() => {
     const queryClient = createQueryClient();
-    const store = makeStore(queryClient);
+    const store = makeStore(queryClient, sessionPending);
     return { store, initial: store.getState(), queryClient };
   });
   return <QueryClientProvider client={queryClient}><Provider store={store} serverState={initial}><Bootstrap admin={admin}/>{children}</Provider></QueryClientProvider>;

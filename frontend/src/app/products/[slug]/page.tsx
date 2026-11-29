@@ -65,7 +65,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
         <dl><dt>شناسه محصول</dt><dd dir="ltr">{item.sku}</dd></dl>
       </div>
     </section>
-    <section className="detail-tabs" id="product-details"><nav aria-label="اطلاعات محصول">{tabs.map(([id, label]) => <Link key={id} href={"?tab=" + id + "#product-details"} aria-current={active === id ? "page" : undefined}>{label}</Link>)}</nav>
+    <section className="detail-tabs" id="product-details"><nav aria-label="اطلاعات محصول">{tabs.map(([id, label]) => <Link key={id} prefetch={false} href={"?tab=" + id + "#product-details"} aria-current={active === id ? "page" : undefined}>{label}</Link>)}</nav>
       {active === "details" && <p>{item.description || item.short_description}</p>}
       {active === "reviews" && <Suspense fallback={<p role="status">در حال دریافت دیدگاه‌ها…</p>}><ProductReviews item={item}/></Suspense>}
       {active === "reviews" && <Link className="inline-link" href={"/account/activity?product=" + item.id}>ثبت دیدگاه</Link>}

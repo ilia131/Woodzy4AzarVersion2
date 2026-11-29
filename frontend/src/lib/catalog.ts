@@ -210,11 +210,11 @@ export const siteSeo = cache(async (page: string, filtered = false) => {
   return publicData<SEOMetadata>("seo/site/?" + new URLSearchParams({ page, filtered: filtered ? "1" : "0" }));
 });
 
-export async function seoDocument(path: "robots.txt" | "sitemap.xml", search = "") {
+export async function seoSitemap(search = "") {
   if (!apiBase) return new Response("SEO document unavailable", { status: 503 });
   try {
     const url = new URL(apiBase);
-    url.pathname = "/" + path;
+    url.pathname = "/sitemap.xml";
     url.search = search;
     const response = await djangoFetch(url);
     return new Response(response.body, {

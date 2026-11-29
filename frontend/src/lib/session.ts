@@ -7,6 +7,11 @@ const accessKey = sessionCookie("access");
 const refreshKey = sessionCookie("refresh");
 const options = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
 
+export async function hasSessionCookie() {
+  const jar = await cookies();
+  return jar.has(accessKey) || jar.has(refreshKey);
+}
+
 export async function saveSession(data: { access?: unknown; refresh?: unknown }) {
   if (typeof data.access !== "string" || typeof data.refresh !== "string") return false;
   const jar = await cookies();

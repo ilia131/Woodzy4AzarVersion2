@@ -98,3 +98,61 @@ test("Real Django session rotates once across tabs and updates RSC in the action
     await context.close();
   }
 });
+
+test("Guest profile and registration render without a session server action", { skip: !base }, async () => {
+  const context = await openTestContext();
+  try {
+    const page = await context.newPage();
+    let actions = 0;
+    page.on("request", request => { if (isAction(request)) actions++; });
+    await page.goto(base + "/");
+    await page.getByRole("link", { name: "ورود به حساب" }).click();
+    await page.waitForURL("**/login");
+    await page.getByRole("link", { name: "ثبت‌نام", exact: true }).click();
+    await page.waitForURL("**/register?*");
+    await page.getByRole("button", { name: "ساخت حساب", exact: true }).waitFor();
+    assert.equal(actions, 0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("Registration reports validation, then login establishes a session and logout clears it", { skip: !base || !password }, async () => {
+  const context = await openTestContext();
+  try {
+    const page = await context.newPage();
+    const newPhone = "091" + String(Date.now()).slice(-8);
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    await page.goto(base + "/register?next=%2Faccount%2Forders");
+    const phoneInput = page.getByLabel("شماره موبایل", { exact: true });
+    await phoneInput.fill("invalid-phone");
+    await page.getByLabel("گذرواژه", { exact: true }).fill(password);
+    await page.getByLabel("تکرار گذرواژه", { exact: true }).fill("mismatched-password");
+    const submit = page.getByRole("button", { name: "ساخت حساب", exact: true });
+    await submit.click();
+    await page.getByRole("alert").filter({ hasText: "تکرار گذرواژه یکسان نیست" }).waitFor();
+    await page.getByLabel("تکرار گذرواژه", { exact: true }).fill(password);
+    await submit.click();
+    await page.getByRole("alert").waitFor();
+    assert.ok(await submit.isEnabled());
+    await phoneInput.fill(newPhone);
+    await submit.click();
+    await page.waitForURL("**/login?registered=1&next=*");
+    assert.ok(!(await cookie(context, "access")) && !(await cookie(context, "refresh")));
+    await page.getByLabel("شماره موبایل", { exact: true }).fill(newPhone);
+    await page.getByLabel("گذرواژه", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "ورود", exact: true }).click();
+    await page.waitForURL("**/account/orders");
+    assert.ok((await cookie(context, "access"))?.httpOnly);
+    const refresh = await cookie(context, "refresh");
+    assert.ok(refresh?.httpOnly && refresh.secure && refresh.sameSite === "Lax");
+    await page.locator('summary[aria-label="حساب کاربری"]').click();
+    await page.getByRole("button", { name: "خروج از حساب" }).click();
+    await page.waitForURL(base + "/");
+    assert.ok(!(await cookie(context, "access")) && !(await cookie(context, "refresh")));
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await context.close();
+  }
+});

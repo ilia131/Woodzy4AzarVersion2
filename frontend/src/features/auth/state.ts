@@ -7,6 +7,11 @@ import type { RootState } from "@/state/store";
 type Thunk<T> = ThunkAction<Promise<T>, RootState, QueryClient, UnknownAction>;
 type AuthState = { user: User | null; isAuthenticated: boolean; isLoading: boolean; isInitialized: boolean; error: string | null; sessionUnavailable: boolean; checkedAt: number };
 const initialState: AuthState = { user: null, isAuthenticated: false, isLoading: false, isInitialized: false, error: null, sessionUnavailable: false, checkedAt: 0 };
+// A missing cookie can establish a guest, but a present cookie never establishes identity.
+export const initialAuthState = (sessionPending: boolean): AuthState => ({
+  ...initialState, isInitialized: !sessionPending,
+});
+
 const auth = createSlice({
   name: "auth", initialState,
   reducers: {
@@ -38,7 +43,7 @@ export const selectAuthInitialized = (state: RootState) => state.auth.isInitiali
 
 async function withSessionLock<T>(request: () => Promise<T>): Promise<T> {
   return typeof navigator !== "undefined" && navigator.locks
-    ? await navigator.locks.request("woodzy-session", request)
+    ? await navigator.locks.request("woodzy-session", { signal: AbortSignal.timeout(20_000) }, request)
     : request();
 }
 

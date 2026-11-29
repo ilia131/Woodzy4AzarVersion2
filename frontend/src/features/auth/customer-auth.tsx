@@ -20,12 +20,13 @@ export function RouteGate({ children, guest = false, destination, admin = false 
   useEffect(() => {
     if (!ready) return;
     if (guest && verified) router.replace(safeDestination(destination, fallback));
-    else if (!guest && !verified && !error) {
+    else if (!guest && !verified && !unavailable) {
       const next = safeDestination(pathname + window.location.search, fallback);
       router.replace("/login?next=" + encodeURIComponent(next));
     }
-  }, [ready, guest, verified, router, destination, fallback, pathname, error]);
-  if (error && ((!ready && unavailable) || (!guest && ready && !verified))) return <p role="alert">{error} <button onClick={() => void dispatch(refreshSession())}>تلاش دوباره</button></p>;
+  }, [ready, guest, verified, router, destination, fallback, pathname, unavailable]);
+  if (guest && unavailable && !ready) return children;
+  if (!guest && unavailable && error) return <p role="alert">{error} <button onClick={() => void dispatch(refreshSession())}>تلاش دوباره</button></p>;
   return ready && guest !== verified ? children : <p className="container" role="status">در حال بررسی نشست…</p>;
 }
 
@@ -41,10 +42,8 @@ export function LogoutButton({ admin = false }: { admin?: boolean }) {
 }
 
 export function AccountMenu() {
-  const ready = useAppSelector(selectAuthInitialized);
   const user = useAppSelector(selectCurrentUser);
-  if (!ready) return <span className="icon-button" aria-label="بررسی حساب"><UserRound size={20}/></span>;
-  if (!user) return <Link href="/login" className="icon-button" aria-label="ورود به حساب"><UserRound size={20}/></Link>;
+  if (!user) return <Link href="/login" prefetch={false} className="icon-button" aria-label="ورود به حساب"><UserRound size={20}/></Link>;
   return <details className="account-menu"><summary aria-label="حساب کاربری"><UserRound size={20}/></summary>
     <nav aria-label="منوی حساب">
       <strong>{user.first_name || "حساب من"}</strong><Link href="/account/dashboard">داشبورد</Link>
