@@ -102,6 +102,19 @@ p { color: var(--muted); }
 .footer .brand { color: var(--on-dark); }
 .footer .monogram { color: var(--on-dark); border-color: var(--light-wood); }
 .footer p, .footer-main > div > a:not(.brand) { color: var(--footer-muted); display: block; margin-top: 10px; font-size: .88rem; }
+.footer-trust {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px 0;
+}
+
+.footer-trust img {
+  display: block;
+  width: 100px;
+  height: auto;
+  object-fit: contain;
+}
 .footer-bottom { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding-block: 18px; border-top: 1px solid var(--primary); font-size: .82rem; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 18px 0; color: var(--muted); font-size: .88rem; }
 .crumbs span { display: inline-flex; gap: 6px; align-items: center; }

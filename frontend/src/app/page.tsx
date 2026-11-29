@@ -9,7 +9,6 @@ import { collection, first, siteSeo, suggestedCategories } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = pageMetadata("home");
-
 export default async function Home({ searchParams }: { searchParams: Promise<Query> }) {
   const result = first((await searchParams).store);
   const [groups, popular, newest, viewed, discounts, bestSellers, mostFavorited, seo] = await Promise.all([suggestedCategories(), collection("products/popular/"), collection("products/?ordering=-newest"), collection("products/most-viewed/"), collection("products/best-discounts/"), collection("products/best-selling/"), collection("products/most-favorited/"), siteSeo("home")]);

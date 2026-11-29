@@ -39,6 +39,22 @@ export function Footer() {
       <div><h3>فروشگاه</h3><Link href="/products">همه محصولات</Link><Link href="/categories">دسته‌بندی‌ها</Link><Link href="/favorites">علاقه‌مندی‌ها</Link></div>
       <div><h3>وودزی هوم</h3><Link href="/about">درباره ما</Link><Link href="/about#contact">تماس و نمایشگاه</Link><Link href="/about#faq">پرسش‌های متداول</Link></div>
       <div><h3>الهام برای خانه</h3><Link href="/#lookbook"><Instagram size={17}/> گالری چیدمان</Link><Link href="/search"><Search size={17}/> جست‌وجوی محصولات</Link></div>
+      <div className="footer-trust">
+  <a
+    referrerPolicy="origin"
+    target="_blank"
+    rel="noopener noreferrer"
+    href="https://trustseal.enamad.ir/?id=8953813&Code=dy9C0iv9hpteOkV5ClzIvfXaF7S1MACI"
+  >
+    <img
+      referrerPolicy="origin"
+      src="https://trustseal.enamad.ir/logo.aspx?id=8953813&Code=dy9C0iv9hpteOkV5ClzIvfXaF7S1MACI"
+      alt="نماد اعتماد الکترونیکی وودزی هوم"
+      width="100"
+      height="100"
+    />
+  </a>
+</div>
     </div><div className="footer-bottom"><span>تمام حقوق برای وودزی هوم محفوظ است.</span><b dir="ltr">WOODZY HOME</b></div>
   </div></footer>;
 }
