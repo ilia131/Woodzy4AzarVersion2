@@ -1,0 +1,28 @@
+services:
+  web:
+    environment:
+      DJANGO_DEBUG: "1"
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    volumes:
+      - .:/app:ro
+
+  storefront:
+    image: woodzyhome-storefront:dev
+    build:
+      target: development
+    volumes:
+      - ./frontend/src:/home/node/storefront/src:ro
+      - ./frontend/public:/home/node/storefront/public:ro
+      - ./frontend/tests:/home/node/storefront/tests:ro
+
+  admin-frontend:
+    image: woodzyhome-admin:dev
+    build:
+      target: development
+    mem_limit: 1g
+    environment:
+      NODE_OPTIONS: --max-old-space-size=768
+    volumes:
+      - ./frontend/src:/home/node/frontend/src:ro
+      - ./admin-frontend/src/app:/home/node/admin-frontend/src/app:ro
+      - ./admin-frontend/src/features:/home/node/admin-frontend/src/features:ro

@@ -1,13 +1,13 @@
 x-app: &app
-  image: homeaksoria-phase0:local
+  image: ${DJANGO_IMAGE:-homeaksoria-phase0:local}
   pull_policy: never
   environment: &app-env
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Run ./start to generate credentials}
-    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1},gateway,127.0.0.1
     DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
-    SITE_URL: ${SITE_URL:-http://localhost:3000}
+    SITE_URL: ${SITE_URL:-http://localhost:3002}
     SEO_MEDIA_URL: ${SEO_MEDIA_URL:-}
-    CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+    CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3002}
     CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
     SECURE_COOKIES: ${SECURE_COOKIES:-0}
     SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-0}
@@ -45,6 +45,13 @@ x-app: &app
   volumes:
     - media:/app/media
     - static:/app/staticfiles
+
+x-frontend-env: &frontend-env
+  DJANGO_API_URL: ${DOCKER_DJANGO_API_URL:-http://gateway:8080/api/v1}
+  DJANGO_MEDIA_URL: ${DJANGO_MEDIA_URL:-http://localhost:${PUBLIC_PORT:-8000}/media}
+  DJANGO_API_FORWARDED_PROTO: ${DJANGO_API_FORWARDED_PROTO:-}
+  STORE_CURRENCY: ${STORE_CURRENCY:-IRR}
+  WOODZY_TEST_PAYMENTS: ${WOODZY_TEST_PAYMENTS:-0}
 
 services:
   db:
@@ -98,7 +105,7 @@ services:
       db: {condition: service_healthy}
       redis: {condition: service_healthy}
     healthcheck:
-      test: ["CMD", "python", "-c", "import socket; from config.wsgi import application; from django.db import connection; socket.create_connection(('127.0.0.1', 8000), 2).close(); connection.cursor().execute('SELECT 1')"]
+      test: ["CMD", "python", "-c", "import socket; from config.wsgi import application; from django.db import connection; socket.create_connection(('127.0.0.1', 8000), 2).close(); connection.cursor().execute('SELECT 1 FROM django_migrations LIMIT 1')"]
       interval: 15s
       timeout: 30s
       retries: 5
@@ -107,18 +114,77 @@ services:
     restart: unless-stopped
     image: nginx:alpine
     depends_on:
-      web: {condition: service_healthy}
+      web: {condition: service_healthy, restart: true}
     ports:
       - "127.0.0.1:${PUBLIC_PORT:-8000}:8080"
     volumes:
       - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - media:/media:ro
-      - static:/staticfiles:ro
+      - type: volume
+        source: media
+        target: /media
+        read_only: true
+        volume: {nocopy: true}
+      - type: volume
+        source: static
+        target: /staticfiles
+        read_only: true
+        volume: {nocopy: true}
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--header", "X-Forwarded-Proto: https", "http://127.0.0.1:8080/robots.txt"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  storefront:
+    image: ${STOREFRONT_IMAGE:-woodzyhome-storefront:local}
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: *frontend-env
+      WOODZY_LOGO_PATH: ${WOODZY_LOGO_PATH:-}
+      LIVING_CATEGORY_SLUG: ${LIVING_CATEGORY_SLUG:-}
+    depends_on:
+      gateway: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:${STOREFRONT_PORT:-3002}:3002"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  admin-frontend:
+    image: ${ADMIN_FRONTEND_IMAGE:-woodzyhome-admin:local}
+    build:
+      context: .
+      dockerfile: admin-frontend/Dockerfile
+    restart: unless-stopped
+    environment: *frontend-env
+    depends_on:
+      gateway: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:${ADMIN_FRONTEND_PORT:-3001}:3001"
+    mem_limit: 384m
+    cpus: 0.75
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
   worker:
     restart: unless-stopped
     <<: *app
     command: ["celery", "-A", "config.celery", "worker", "--loglevel=INFO", "--concurrency=2"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config.celery inspect ping -d celery@$$HOSTNAME --timeout=3 >/dev/null"]
+      interval: 30s
+      timeout: 8s
+      start_period: 20s
+      retries: 3
     depends_on:
       db: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -127,6 +193,11 @@ services:
     restart: unless-stopped
     <<: *app
     command: ["celery", "-A", "config.celery", "beat", "--loglevel=INFO", "--schedule=/app/runtime/celerybeat"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from pathlib import Path; import sys; sys.exit(not any(Path('/app/runtime').glob('celerybeat*')))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     depends_on:
       db: {condition: service_healthy}
       redis: {condition: service_healthy}

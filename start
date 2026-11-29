@@ -23,9 +23,12 @@ done
 if [ ! -f .env ] || ! cmp -s "$temp" .env; then
     mv "$temp" .env
 fi
-docker compose build web
+if [ -n "$(docker compose ps --status running --quiet web worker beat storefront admin-frontend)" ]; then
+    echo "Bootstrap needs an inactive application stack. See docs/DOCKER_DEPLOYMENT_GUIDE.md for upgrades." >&2
+    exit 1
+fi
+docker compose build
 docker compose up --wait db redis
-docker compose stop web worker beat
 ./deploy/provision-db
 docker compose run --rm --no-deps init
-docker compose up --no-build --detach
+docker compose up --no-build --wait

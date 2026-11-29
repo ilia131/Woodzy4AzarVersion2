@@ -10,7 +10,7 @@ staticfiles
 **/.env.*
 **/node_modules
 **/.next
-**/src/shared
+admin-frontend/src/shared
 **/*.pem
 **/*.key
 **/*.p12
@@ -23,3 +23,12 @@ staticfiles
 **/.pytest_cache
 **/playwright-report
 **/*.log
+.env.*
+**/.npmrc
+**/.netrc
+**/.ssh
+**/*.sql.gz
+**/*.bak
+**/*.backup
+**/backups
+**/coverage

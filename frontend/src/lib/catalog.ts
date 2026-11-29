@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { showcaseCategories, showcaseProducts } from "./showcase";
 import type { Category, Listing, Product, Query, Review, SEOMetadata } from "./types";
 
-import { apiBase, djangoRequest as api } from "@/infrastructure/api/server-api";
+import { apiBase, djangoFetch, djangoRequest as api } from "@/infrastructure/api/server-api";
 
 export const demo = !apiBase && process.env.NODE_ENV !== "production" && process.env.WOODZY_SHOWCASE === "1";
 export const first = (value?: string | string[]) => Array.isArray(value) ? value[0] ?? "" : value ?? "";
@@ -69,7 +69,7 @@ function media(url: string | null) {
   const resolved = new URL(url, apiBase);
   if (!["http:", "https:"].includes(resolved.protocol)) return null;
   const browserMedia = process.env.DJANGO_MEDIA_URL?.replace(/\/+$/, "");
-  if (browserMedia && resolved.origin === new URL(apiBase).origin && resolved.pathname.startsWith("/media/")) {
+  if (browserMedia && resolved.host === new URL(apiBase).host && resolved.pathname.startsWith("/media/")) {
     return browserMedia + resolved.pathname.slice("/media".length) + resolved.search;
   }
   return resolved.href;
@@ -216,7 +216,7 @@ export async function seoDocument(path: "robots.txt" | "sitemap.xml", search = "
     const url = new URL(apiBase);
     url.pathname = "/" + path;
     url.search = search;
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000) });
+    const response = await djangoFetch(url);
     return new Response(response.body, {
       status: response.status,
       headers: { "Content-Type": response.headers.get("Content-Type") ?? "text/plain" },
