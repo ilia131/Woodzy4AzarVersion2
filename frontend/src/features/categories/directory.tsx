@@ -1,5 +1,6 @@
 "use client";
 
+import { Picture } from "@/shared/ui/storefront";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Search } from "lucide-react";
@@ -15,7 +16,7 @@ export function CategoryDirectory({ items }: { items: Category[] }) {
     <label className="field category-search"><Search size={18}/><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="نام دسته‌بندی را جست‌وجو کنید" aria-label="جست‌وجوی دسته‌بندی"/></label>
     <div className="chips" aria-label="فیلتر دسته‌بندی"><button aria-pressed={!rootsOnly} onClick={() => setRootsOnly(false)}>همه دسته‌ها</button><button aria-pressed={rootsOnly} onClick={() => setRootsOnly(true)}>دسته‌های اصلی</button></div>
     {matched.length ? <div className="category-grid directory-grid">{matched.map(c => <Link prefetch={false} className="category-card" key={c.id} href={"/categories/" + encodeURIComponent(c.slug)}>
-      {c.image && <img className="picture" src={c.image} alt="" loading="lazy" decoding="async"/>}<div><h3>{c.name}</h3><ArrowLeft size={20}/></div>
+      {c.image && <Picture src={c.image} alt=""/>}<div><h3>{c.name}</h3><ArrowLeft size={20}/></div>
     </Link>)}</div> : <div className="empty" role="status">دسته‌بندی مطابق جست‌وجو پیدا نشد.</div>}
   </>;
 }

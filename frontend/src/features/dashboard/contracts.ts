@@ -8,8 +8,7 @@ export type DashboardOverview = {
 export type OrderPreview = { id: number; order_number: string; status: string; total_amount: string; currency: string; created_at: string };
 export type PaymentPreview = { id: number; order: number; provider: string; amount: string; currency: string; status: string };
 export type AddressPreview = { id: number; city: string; address_line: string; is_default: boolean };
-export type DashboardData = {
-  overview: DashboardOverview;
+export type DashboardPreviews = {
   orders: Page<OrderPreview> | null;
   payments: Page<PaymentPreview> | null;
   addresses: Page<AddressPreview> | null;
@@ -18,3 +17,5 @@ export type DashboardData = {
   favorites: Page<{ id: number; slug: string; title: string }> | null;
   views: Page<{ id: number; product: { title: string }; viewed_at: string }> | null;
 };
+
+export type DashboardData = DashboardPreviews & { overview: DashboardOverview };

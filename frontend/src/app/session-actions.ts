@@ -24,7 +24,7 @@ export async function currentUser(): Promise<{ user: User | null; rotated: boole
     rotated = true;
     response = await profile();
   }
-  if (response.status === 401) {
+  if (response.status === 401 || response.status === 403) {
     await clearSession();
     return { user: null, rotated: false };
   }

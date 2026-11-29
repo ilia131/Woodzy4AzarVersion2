@@ -21,12 +21,10 @@ export async function refreshSession() {
   const response = await api("auth/token/refresh/", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh }),
   });
-  if (response.status === 401 || response.status === 400) {
-    await clearSession();
-    return false;
-  }
+  if (response.status === 401 || response.status === 400 || response.status === 403) return false;
   if (!response.ok) throw new Error("Session refresh unavailable");
-  return saveSession(await response.json());
+  if (!await saveSession(await response.json())) throw new Error("Session refresh response incomplete");
+  return true;
 }
 
 export async function clearSession() {
