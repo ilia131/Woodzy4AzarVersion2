@@ -28,7 +28,7 @@ async function ProductRecommendations({ slug, similar = false }: { slug: string;
 async function ProductReviews({ item }: { item: Product }) {
   const comments = await reviews(item.id).catch(() => null);
   if (!comments) return <p className="empty" role="status">دریافت دیدگاه‌ها موقتاً امکان‌پذیر نیست.</p>;
-  return comments.length ? <ul>{comments.map(review => <li key={review.id}><strong>{review.title}</strong><p>{review.comment}</p>{review.replies.map(reply => <blockquote key={reply.id}><b>پاسخ فروشگاه</b><p>{reply.comment}</p></blockquote>)}</li>)}</ul> : <p>هنوز دیدگاه تأییدشده‌ای ثبت نشده است.</p>;
+  return comments.length ? <ul>{comments.map(review => <li key={review.id}><strong>{review.title}</strong><p>{review.comment}</p><p>{number.format(review.rating)} از ۵</p>{review.replies.map(reply => <blockquote key={reply.id}><strong>پاسخ فروشگاه</strong><p>{reply.comment}</p></blockquote>)}</li>)}</ul> : <p>هنوز دیدگاه تأییدشده‌ای ثبت نشده است.</p>;
 }
 
 async function ProductFavorite({ id }: { id: number }) {
