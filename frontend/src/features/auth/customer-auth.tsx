@@ -14,6 +14,7 @@ export function RouteGate({ children, guest = false, destination, admin = false 
   const ready = useAppSelector(selectAuthInitialized);
   const verified = useAppSelector(selectIsAuthenticated);
   const error = useAppSelector(state => state.auth.error);
+  const unavailable = useAppSelector(state => state.auth.sessionUnavailable);
   const dispatch = useAppDispatch();
   const fallback = admin ? "/admin/overview" : "/account/dashboard";
   useEffect(() => {
@@ -24,7 +25,7 @@ export function RouteGate({ children, guest = false, destination, admin = false 
       router.replace("/login?next=" + encodeURIComponent(next));
     }
   }, [ready, guest, verified, router, destination, fallback, pathname, error]);
-  if (!guest && ready && !verified && error) return <p role="alert">{error} <button onClick={() => void dispatch(refreshSession())}>تلاش دوباره</button></p>;
+  if (error && ((!ready && unavailable) || (!guest && ready && !verified))) return <p role="alert">{error} <button onClick={() => void dispatch(refreshSession())}>تلاش دوباره</button></p>;
   return ready && guest !== verified ? children : <p className="container" role="status">در حال بررسی نشست…</p>;
 }
 
@@ -35,7 +36,6 @@ export function LogoutButton({ admin = false }: { admin?: boolean }) {
   return <button type="button" className="chips-button" disabled={busy} onClick={async () => {
     if (await dispatch(logoutUser())) {
       router.replace(admin ? "/login" : "/");
-      router.refresh();
     }
   }}>خروج از حساب</button>;
 }
@@ -84,10 +84,10 @@ export function CredentialsForm({ mode, next, admin = false }: { mode: "login" |
 }
 
 export function RenewSessionButton() {
-  const router = useRouter();
   const dispatch = useAppDispatch();
+  const router = useRouter();
   return <button className="chips-button" onClick={async () => {
-    await dispatch(refreshSession());
-    router.refresh();
+    // With no cookie mutation, the action cannot replace a stale server-rendered panel.
+    if (await dispatch(refreshSession()) === "unchanged") router.refresh();
   }}>تمدید نشست</button>;
 }

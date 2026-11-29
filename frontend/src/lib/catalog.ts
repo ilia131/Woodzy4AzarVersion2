@@ -16,11 +16,18 @@ export async function api(path: string, init?: RequestInit): Promise<Response> {
   return fetch(apiBase + "/" + path, { ...init, cache: init?.cache ?? "no-store", signal: init?.signal ?? AbortSignal.timeout(6000) });
 }
 
-async function data<T>(path: string, cacheCatalog = false): Promise<T | null> {
-  const response = await api(path, cacheCatalog ? { cache: "force-cache", next: { revalidate: 30 } } : undefined);
+async function readData<T>(response: Response): Promise<T | null> {
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("خطا در دریافت اطلاعات فروشگاه (" + response.status + ")");
   return response.json() as Promise<T>;
+}
+
+async function data<T>(path: string): Promise<T | null> {
+  return readData<T>(await api(path));
+}
+
+async function publicData<T>(path: string): Promise<T | null> {
+  return readData<T>(await api(path, { cache: "force-cache", next: { revalidate: 30 } }));
 }
 
 async function personalData<T>(path: string): Promise<T | null> {
@@ -28,9 +35,7 @@ async function personalData<T>(path: string): Promise<T | null> {
   if (!access) return data<T>(path);
   const response = await api(path, { headers: { Authorization: "Bearer " + access } });
   if (response.status === 401) return data<T>(path);
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error("خطا در دریافت اطلاعات فروشگاه (" + response.status + ")");
-  return response.json();
+  return readData<T>(response);
 }
 
 export async function favoriteIds(ids: number[]) {
@@ -60,7 +65,7 @@ export async function recentSearches() {
 
 export async function popularSearches() {
   if (demo) return [];
-  return (await data<Listing<{ term: string; count: number }>>("search/popular/?page_size=8", true))?.results ?? [];
+  return (await publicData<Listing<{ term: string; count: number }>>("search/popular/?page_size=8"))?.results ?? [];
 }
 
 function media(url: string | null) {
@@ -86,7 +91,7 @@ export const categories = cache(async (): Promise<Category[]> => {
   const list: Category[] = [];
   let page = 1;
   while (true) {
-    const batch = await data<Listing<Category>>("categories/?page=" + page, true);
+    const batch = await publicData<Listing<Category>>("categories/?page=" + page);
     if (!batch) return list;
     list.push(...batch.results.map(c => ({ ...c, image: media(c.image) })));
     if (!batch.next) return list;
@@ -96,7 +101,7 @@ export const categories = cache(async (): Promise<Category[]> => {
 export const category = cache(async (slug: string, filtered = false): Promise<Category | undefined> => {
   const target = slug === "living" ? process.env.LIVING_CATEGORY_SLUG || slug : slug;
   if (demo) return showcaseCategories.find(c => c.slug === target);
-  const found = await data<Category>("categories/" + encodeURIComponent(target) + "/" + (filtered ? "?filtered=1" : ""), true);
+  const found = await publicData<Category>("categories/" + encodeURIComponent(target) + "/" + (filtered ? "?filtered=1" : ""));
   if (found) return { ...found, image: media(found.image) };
   if (slug === "living") {
     const alias = (await categories()).find(c => c.name === "نشیمن" && c.slug !== target);
@@ -108,7 +113,7 @@ export async function categoryChildren(slug: string) {
   const group = await category(slug);
   if (!group) return [];
   if (demo) return showcaseCategories.filter(c => c.parent === group.id);
-  return (await data<Listing<Category>>("categories/" + encodeURIComponent(group.slug) + "/children/?page_size=100", true))?.results ?? [];
+  return (await publicData<Listing<Category>>("categories/" + encodeURIComponent(group.slug) + "/children/?page_size=100"))?.results ?? [];
 }
 export async function suggestedCategories() {
   if (demo) return showcaseCategories.slice(0, 6);
@@ -141,7 +146,7 @@ export async function products(query: Query = {}, search = false): Promise<Listi
   const empty = paginate([], 1);
   if (search && (phrase.length < 2 || phrase.length > 120 || !/[\p{L}\p{N}]/u.test(phrase))) return empty;
   if (!demo) {
-    const list = await (search ? personalData<Listing<Product>>("search/products/?" + params) : data<Listing<Product>>("products/?" + params, true));
+    const list = await (search ? personalData<Listing<Product>>("search/products/?" + params) : publicData<Listing<Product>>("products/?" + params));
     return list ? { ...list, results: list.results.map(productMedia) } : empty;
   }
   const slug = params.get("category");
@@ -165,8 +170,9 @@ export async function collection(path: string, excludes?: string) {
     const items = showcaseProducts.filter(p => p.slug !== excludes);
     return (path.includes("newest") ? items.reverse() : items).slice(0, 4);
   }
-  const listing = path === "products/recommended/" ? await personalData<Listing<Product>>(path)
-    : await data<Listing<Product>>(path, !path.endsWith("/related/"));
+  const load = path === "products/recommended/" ? personalData<Listing<Product>> :
+    path.endsWith("/related/") ? data<Listing<Product>> : publicData<Listing<Product>>;
+  const listing = await load(path);
   return listing?.results.map(productMedia).slice(0, 4) ?? [];
 }
 
@@ -205,7 +211,7 @@ export async function reviews(id: number) {
 
 export const siteSeo = cache(async (page: string, filtered = false) => {
   if (demo || !apiBase) return null;
-  return data<SEOMetadata>("seo/site/?" + new URLSearchParams({ page, filtered: filtered ? "1" : "0" }), true);
+  return publicData<SEOMetadata>("seo/site/?" + new URLSearchParams({ page, filtered: filtered ? "1" : "0" }));
 });
 
 export async function seoDocument(path: "robots.txt" | "sitemap.xml", search = "") {

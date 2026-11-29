@@ -293,7 +293,7 @@ test("Django rotates the browser session and logout revokes its refresh token", 
 test("SEO metadata is server-rendered from Django with public discovery files", { skip: !live }, async () => {
   const page = await browser.newPage();
   try {
-    const response = await page.request.get(base + product);
+    const response = await page.request.get(base + product, { headers: { "User-Agent": "Twitterbot/1.0" } });
     assert.equal(response.status(), 200);
     const html = await response.text();
     const head = html.split("</head>")[0];
@@ -375,7 +375,7 @@ test("Dashboard is lazy, private and reuses its RTK Query cache across navigatio
   const staff = await browser.newPage({ storageState: staffState });
   const dashboard = base + "/api/dashboard";
   let reads = 0;
-  const countRead = request => { if (request.url() === dashboard) reads += 1; };
+  const countRead = request => { if (request.url() === dashboard + "?section=overview") reads += 1; };
   try {
     guest.on("request", countRead);
     await guest.goto(base + product);
@@ -391,7 +391,7 @@ test("Dashboard is lazy, private and reuses its RTK Query cache across navigatio
     staff.on("request", countRead);
     await staff.goto(base + "/account/dashboard");
     await staff.getByText("خوش آمدید", { exact: false }).waitFor();
-    assert.equal(reads, 1, "the first dashboard visit should request one aggregate");
+    assert.equal(reads, 1, "the first dashboard visit should request one overview");
     await staff.getByRole("link", { name: "ویرایش حساب" }).click();
     await staff.getByRole("heading", { name: "مشخصات حساب", exact: true }).waitFor();
     await staff.getByRole("navigation", { name: "بخش‌های مرتبط" }).getByRole("link", { name: "داشبورد" }).click();

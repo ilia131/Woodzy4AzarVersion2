@@ -9,7 +9,7 @@ const sorts = [["", "پیش‌فرض"], ["-newest", "تازه‌ترین"], ["pr
 
 export async function CatalogView({ path, query, selected, search = false }: { path: string; query: Query; selected?: Category; search?: boolean }) {
   const selectedQuery = selected ? { ...query, category: selected.slug } : query;
-  const [groups, list, children, suggestions, terms, recent] = await Promise.all([categories(), products(selectedQuery, search), selected ? categoryChildren(selected.slug) : [], search ? suggestedCategories() : [], search ? popularSearches() : [], search ? recentSearches() : []]);
+  const [groups, list, children, suggestions, terms, recent] = await Promise.all([selected ? [] : categories(), products(selectedQuery, search), selected ? categoryChildren(selected.slug) : [], search ? suggestedCategories() : [], search ? popularSearches() : [], search ? recentSearches() : []]);
   const phrase = first(query.q);
   const title = search ? "نتایج جست‌وجو" : selected?.name ?? "همه محصولات";
   const params = queryParams(selectedQuery);

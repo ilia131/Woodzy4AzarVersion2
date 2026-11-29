@@ -29,16 +29,16 @@ export function Header() {
       <div className="header-tools"><AccountMenu/><Link href="/favorites" className="icon-button" aria-label="علاقه‌مندی‌ها"><Heart size={20}/></Link><Link href="/checkout/cart" className="icon-button" aria-label="سبد خرید"><ShoppingBag size={20}/></Link></div>
     </div>
     <nav className="header-nav" aria-label="منوی اصلی"><div className="container nav-inner">
-      {navigation.map(([name, href]) => <Link key={href} href={href}>{name}</Link>)}
-    </div><details className="mobile-nav"><summary><Menu size={18}/> منو</summary><div>{navigation.map(([name, href]) => <Link key={href} href={href}>{name}</Link>)}</div></details></nav>
+      {navigation.map(([name, href]) => <Link key={href} href={href} prefetch={href === "/about" ? false : undefined}>{name}</Link>)}
+    </div><details className="mobile-nav"><summary><Menu size={18}/> منو</summary><div>{navigation.map(([name, href]) => <Link key={href} href={href} prefetch={href === "/about" ? false : undefined}>{name}</Link>)}</div></details></nav>
   </header>;
 }
 export function Footer() {
   return <footer className="footer"><div className="container">
     <div className="footer-main"><div><Brand/><p>مبلمان و اشیایی برای خانه‌هایی که داستان خودشان را دارند.</p></div>
       <div><h3>فروشگاه</h3><Link href="/products">همه محصولات</Link><Link href="/categories">دسته‌بندی‌ها</Link><Link href="/favorites">علاقه‌مندی‌ها</Link></div>
-      <div><h3>وودزی هوم</h3><Link href="/about">درباره ما</Link><Link href="/about#contact">تماس و نمایشگاه</Link><Link href="/about#faq">پرسش‌های متداول</Link></div>
-      <div><h3>الهام برای خانه</h3><Link href="/#lookbook"><Instagram size={17}/> گالری چیدمان</Link><Link href="/search"><Search size={17}/> جست‌وجوی محصولات</Link></div>
+      <div><h3>وودزی هوم</h3><Link prefetch={false} href="/about">درباره ما</Link><Link prefetch={false} href="/about#contact">تماس و نمایشگاه</Link><Link prefetch={false} href="/about#faq">پرسش‌های متداول</Link></div>
+      <div><h3>الهام برای خانه</h3><Link prefetch={false} href="/#lookbook"><Instagram size={17}/> گالری چیدمان</Link><Link href="/search"><Search size={17}/> جست‌وجوی محصولات</Link></div>
       <div className="footer-trust">
   <a
     referrerPolicy="origin"
@@ -50,6 +50,8 @@ export function Footer() {
       referrerPolicy="origin"
       src="https://trustseal.enamad.ir/logo.aspx?id=8953813&Code=dy9C0iv9hpteOkV5ClzIvfXaF7S1MACI"
       alt="نماد اعتماد الکترونیکی وودزی هوم"
+      loading="lazy"
+      decoding="async"
       width="100"
       height="100"
     />
