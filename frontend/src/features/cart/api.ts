@@ -1,10 +1,12 @@
-import { baseApi } from "@/infrastructure/api/base-api";
+import { useMutation } from "@tanstack/react-query";
+import { saveCartLine } from "@/app/cart-actions";
+import { ApiError } from "@/infrastructure/api/browser-api";
 
-const cartApi = baseApi.injectEndpoints({
-  endpoints: builder => ({
-    saveCartLine: builder.mutation<null, { id: number; quantity: number; merge?: boolean }>({
-      query: args => ({ operation: "cart", ...args }),
-    }),
-  }),
-});
-export const { useSaveCartLineMutation } = cartApi;
+export function useSaveCartLineMutation() {
+  return useMutation({
+    async mutationFn({ id, quantity, merge }: { id: number; quantity: number; merge?: boolean }) {
+      const status = await saveCartLine(id, quantity, merge).catch(() => { throw new ApiError("NETWORK"); });
+      if (status !== 200) throw new ApiError(status);
+    },
+  });
+}

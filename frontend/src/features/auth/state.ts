@@ -1,11 +1,10 @@
 import { createSlice, type PayloadAction, type ThunkAction, type UnknownAction } from "@reduxjs/toolkit";
-import { authApi } from "./api";
-import { baseApi } from "@/infrastructure/api/base-api";
-import { holdCredentials, takeCredentials } from "@/infrastructure/api/credentials";
-import type { User } from "@/app/session-actions";
+import type { QueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/infrastructure/query/keys";
+import { createAccount, currentUser, endSession, startSession, type User } from "@/app/session-actions";
 import type { RootState } from "@/state/store";
 
-type Thunk<T> = ThunkAction<Promise<T>, RootState, unknown, UnknownAction>;
+type Thunk<T> = ThunkAction<Promise<T>, RootState, QueryClient, UnknownAction>;
 type AuthState = { user: User | null; isAuthenticated: boolean; isLoading: boolean; isInitialized: boolean; error: string | null; sessionUnavailable: boolean; checkedAt: number };
 const initialState: AuthState = { user: null, isAuthenticated: false, isLoading: false, isInitialized: false, error: null, sessionUnavailable: false, checkedAt: 0 };
 const auth = createSlice({
@@ -46,7 +45,7 @@ async function withSessionLock<T>(request: () => Promise<T>): Promise<T> {
 const visibilityTtl = 60_000;
 const unavailableRetryDelay = 10_000;
 
-export const refreshSession = (source: "manual" | "mount" | "visibility" = "manual"): Thunk<"unchanged" | "rotated" | undefined> => async (dispatch, getState) => {
+export const refreshSession = (source: "manual" | "mount" | "visibility" = "manual"): Thunk<"unchanged" | "rotated" | undefined> => async (dispatch, getState, queryClient) => {
   const state = getState().auth;
   if (state.isLoading || (source === "mount" && state.isInitialized)) return;
   if (source === "visibility") {
@@ -57,10 +56,10 @@ export const refreshSession = (source: "manual" | "mount" | "visibility" = "manu
 
   dispatch(auth.actions.loading());
   try {
-    const result = await withSessionLock(() => dispatch(authApi.endpoints.verifySession.initiate(undefined, { track: false })).unwrap());
-    if (state.user && state.user.id !== result.user?.id) dispatch(baseApi.util.resetApiState());
+    const result = await withSessionLock(currentUser);
+    if (state.user && state.user.id !== result.user?.id) queryClient.removeQueries({ queryKey: queryKeys.account });
     dispatch(auth.actions.finish({ user: result.user, checkedAt: Date.now() }));
-    if (result.rotated || (source === "manual" && result.user)) dispatch(baseApi.util.invalidateTags(["Dashboard"]));
+    if (result.rotated || (source === "manual" && result.user)) void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
     if (result.user) return result.rotated ? "rotated" : "unchanged";
   } catch {
     dispatch(auth.actions.unavailable({ checkedAt: Date.now(), error: "بررسی نشست موقتاً در دسترس نیست." }));
@@ -68,45 +67,43 @@ export const refreshSession = (source: "manual" | "mount" | "visibility" = "manu
 };
 export const initializeAuth = () => refreshSession("mount");
 
-export const loginUser = (phone: string, password: string): Thunk<boolean> => async (dispatch, getState) => {
+export const loginUser = (phone: string, password: string): Thunk<boolean> => async (dispatch, getState, queryClient) => {
   if (getState().auth.isLoading) return false;
   dispatch(auth.actions.loading());
-  const key = holdCredentials({ phone, password });
   try {
-    const result = await withSessionLock(() => dispatch(authApi.endpoints.login.initiate(key, { track: false })).unwrap());
-    if (result.user) dispatch(baseApi.util.resetApiState());
+    const result = await withSessionLock(() => startSession(phone, password));
+    if (result.user) queryClient.removeQueries({ queryKey: queryKeys.account });
     dispatch(auth.actions.finish({ user: result.user ?? null, error: result.error, checkedAt: Date.now() }));
     return !!result.user;
   } catch {
     dispatch(auth.actions.finish({ user: null, error: "ورود موقتاً در دسترس نیست." }));
     return false;
-  } finally { takeCredentials(key); }
+  }
 };
 
 export const registerUser = (form: FormData): Thunk<boolean> => async (dispatch, getState) => {
   if (getState().auth.isLoading) return false;
   dispatch(auth.actions.loading());
-  const key = holdCredentials(form);
   try {
-    const result = await dispatch(authApi.endpoints.register.initiate(key, { track: false })).unwrap();
+    const result = await createAccount(form);
     dispatch(auth.actions.finish({ user: null, error: result.error }));
     return !!result.registered;
   } catch {
     dispatch(auth.actions.finish({ user: null, error: "ثبت‌نام موقتاً در دسترس نیست." }));
     return false;
-  } finally { takeCredentials(key); }
+  }
 };
 
-export const logoutUser = (): Thunk<boolean> => async (dispatch, getState) => {
+export const logoutUser = (): Thunk<boolean> => async (dispatch, getState, queryClient) => {
   if (getState().auth.isLoading) return false;
   dispatch(auth.actions.loading());
   let revoked = false;
-  try { revoked = await withSessionLock(() => dispatch(authApi.endpoints.logout.initiate(undefined, { track: false })).unwrap()); }
+  try { revoked = await withSessionLock(endSession); }
   catch {
     dispatch(auth.actions.finish({ user: getState().auth.user, error: "خروج در دسترس نیست. دوباره تلاش کنید." }));
     return false;
   }
-  dispatch(baseApi.util.resetApiState());
+  queryClient.removeQueries({ queryKey: queryKeys.account });
   dispatch(auth.actions.finish({ user: null, error: revoked ? undefined : "نشست محلی پایان یافت؛ لغو نشست در سرور تأیید نشد." }));
   return true;
 };

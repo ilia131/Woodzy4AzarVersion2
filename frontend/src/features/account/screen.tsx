@@ -1,12 +1,13 @@
 import { Dashboard } from "@/features/dashboard/dashboard";
 import { dashboardRevision } from "@/lib/dashboard-revision";
 import { orderColumns, paymentColumns } from "@/features/dashboard/columns";
-export { orderColumns, paymentColumns } from "@/features/dashboard/columns";
 import Link from "next/link";
 import { RecoveryForms, StoreFeedback } from "@/components/store-forms";
 import { CredentialsForm, RouteGate } from "@/features/auth/customer-auth";
 import { ApiTable, DataTable, MutationForm, Panel, ServiceIssue, value } from "@/components/workspace";
-import type { Field } from "./operations";
+import type { Field } from "@/features/operations";
+import { addressFields } from "@/features/addresses/fields";
+import { readPage } from "@/lib/pagination";
 import { authorized, list, type Row } from "@/lib/private-api";
 import { first, number } from "@/lib/catalog";
 import type { Query } from "@/lib/types";
@@ -28,12 +29,6 @@ export async function Recovery({ query }: { query: Query }) {
     { name: "password", label: "گذرواژه جدید", type: "password", required: true },
   ]}/> : <Link href="/account/auth" className="inline-link">ورود به حساب</Link>}</Panel>;
 }
-const addressFields = (row: Row = {}): Field[] => [
-  { name: "label", label: "عنوان آدرس" }, { name: "recipient_name", label: "گیرنده", required: true },
-  { name: "recipient_phone", label: "شماره گیرنده", type: "tel", required: true }, { name: "province", label: "استان", required: true },
-  { name: "city", label: "شهر", required: true }, { name: "postal_code", label: "کد پستی", required: true },
-  { name: "address_line", label: "نشانی", type: "textarea", required: true }, { name: "is_default", label: "آدرس پیش‌فرض", type: "checkbox" },
-].map(f => ({ ...f, value: row[f.name] as string | boolean | undefined })) as Field[];
 export async function Profile({ query }: { query: Query }) {
   const page = readPage(query);
   const [person, addresses] = await Promise.all([authorized("auth/me/"), list("addresses/?page=" + page)]);
@@ -71,7 +66,6 @@ export async function Activity({ query }: { query: Query }) {
       {/^[1-9]\d*$/.test(productId) && <MutationForm operation="addReview" id={productId} returnTo="/account/activity" fields={reviewFields()} label="ثبت دیدگاه"/>}
     </Panel></>;
 }
-export const readPage = (query: Query) => Math.min(100000, Math.max(1, parseInt(first(query.page), 10) || 1));
 export async function customerSection(section: string, query: Query) {
   try {
     switch (section) {

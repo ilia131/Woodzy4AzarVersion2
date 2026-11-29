@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createQueryClient } from "@/infrastructure/query/client";
 import { Provider, useDispatch, useSelector } from "react-redux";
 import { initializeAuth, refreshSession } from "@/features/auth/state";
 import { restore } from "@/features/cart/state";
@@ -39,9 +41,10 @@ function Bootstrap({ admin }: { admin: boolean }) {
 }
 
 export function AppProvider({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
-  const [{ store, initial }] = useState(() => {
-    const store = makeStore();
-    return { store, initial: store.getState() };
+  const [{ store, initial, queryClient }] = useState(() => {
+    const queryClient = createQueryClient();
+    const store = makeStore(queryClient);
+    return { store, initial: store.getState(), queryClient };
   });
-  return <Provider store={store} serverState={initial}><Bootstrap admin={admin}/>{children}</Provider>;
+  return <QueryClientProvider client={queryClient}><Provider store={store} serverState={initial}><Bootstrap admin={admin}/>{children}</Provider></QueryClientProvider>;
 }

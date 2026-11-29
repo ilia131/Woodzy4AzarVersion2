@@ -2,7 +2,7 @@ import { GuestCart, ReconcileCart } from "@/features/cart/guest-cart";
 import { RouteGate } from "@/features/auth/customer-auth";
 import { notFound } from "next/navigation";
 import { ConnectionRequired, Workspace } from "@/components/workspace";
-import { checkoutNav, checkoutSection } from "@/features/checkout";
+import { checkoutNav, checkoutSection } from "@/features/checkout/screen";
 import { demo } from "@/lib/catalog";
 import type { Query } from "@/lib/types";
 

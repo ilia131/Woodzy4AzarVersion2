@@ -1,7 +1,7 @@
 import { RouteGate } from "@/features/auth/customer-auth";
 import { notFound } from "next/navigation";
 import { ConnectionRequired, Workspace } from "@/components/workspace";
-import { accountNav, customerSection } from "@/features/customer";
+import { accountNav, customerSection } from "@/features/account/screen";
 import { demo } from "@/lib/catalog";
 import type { Query } from "@/lib/types";
 

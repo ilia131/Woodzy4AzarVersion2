@@ -1,10 +1,11 @@
 "use server";
 
+import { djangoRequest as api } from "@/infrastructure/api/server-api";
 import { markDashboardChanged } from "@/lib/dashboard-revision";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { api, demo } from "@/lib/catalog";
+import { demo } from "@/lib/catalog";
 import { showcaseProducts } from "@/lib/showcase";
 
 const sessionOptions = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" && !demo, path: "/" };

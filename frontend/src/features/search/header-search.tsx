@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import Form from "next/form";
-import { searchApi } from "@/features/search/api";
+import { useSuggestions } from "@/features/search/api";
 
 export function HeaderSearch() {
   const [query, setQuery] = useState("");
@@ -14,11 +14,7 @@ export function HeaderSearch() {
     const id = window.setTimeout(() => setTerm(query.trim()), 250);
     return () => window.clearTimeout(id);
   }, [query]);
-  const { currentData } = searchApi.useSuggestionsQuery(term, { skip: !open || term.length < 2 });
-  const suggestions = currentData ? [
-    ...currentData.products.map(row => ({ ...row, href: "/products/" + encodeURIComponent(row.slug) })),
-    ...currentData.categories.map(row => ({ ...row, title: row.name, href: "/categories/" + encodeURIComponent(row.slug) })),
-  ] : [];
+  const { data: suggestions = [] } = useSuggestions(term, open);
   return <Form className="header-search" action="/search" role="search"
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
     onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}>
@@ -26,7 +22,7 @@ export function HeaderSearch() {
     <input aria-label="جست‌وجوی محصولات" name="q" minLength={2} maxLength={120} required placeholder="جست‌وجو در محصولات و دسته‌بندی‌ها" value={query}
       onFocus={() => setOpen(true)} onChange={event => { setOpen(true); setQuery(event.target.value); }} autoComplete="off"/>
     {open && query.trim() === term && suggestions.length > 0 && <ul className="suggestions" aria-label="پیشنهادهای جست‌وجو">
-      {suggestions.map(row => <li key={row.href}><Link prefetch={false} href={row.href} onClick={() => setOpen(false)}>{row.title}</Link></li>)}
+      {suggestions.map(row => <li key={row.href}><Link prefetch={false} href={row.href} onClick={() => setOpen(false)}>{row.label}</Link></li>)}
     </ul>}
   </Form>;
 }

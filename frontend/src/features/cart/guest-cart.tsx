@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSaveCartLineMutation } from "@/features/cart/api";
-import { requestError } from "@/infrastructure/api/base-api";
+import { ApiError } from "@/infrastructure/api/browser-api";
 import { useAppDispatch, useAppSelector } from "@/state/provider";
 import { refreshSession, selectAuthInitialized, selectIsAuthenticated } from "@/features/auth/state";
 import { removeLine, setLine, type GuestLine } from "./state";
 
 export function AddToCart({ line, inStock }: { line: Omit<GuestLine, "quantity">; inStock: boolean }) {
   const dispatch = useAppDispatch();
-  const [saveCartLine] = useSaveCartLineMutation();
+  const { mutateAsync: saveCartLine } = useSaveCartLineMutation();
   const router = useRouter();
   const ready = useAppSelector(selectAuthInitialized);
   const authenticated = useAppSelector(selectIsAuthenticated);
@@ -37,14 +37,13 @@ export function AddToCart({ line, inStock }: { line: Omit<GuestLine, "quantity">
     } else {
       setBusy(true);
       try {
-        const result = await saveCartLine({ id: line.id, quantity });
-        if (result.error) {
-          if ("status" in result.error && result.error.status === 401) await dispatch(refreshSession());
-          setMessage("message" in result.error && result.error.message ? result.error.message : requestError("NETWORK").message);
-          return;
-        }
+        await saveCartLine({ id: line.id, quantity });
         router.refresh();
-      } catch { setMessage("اتصال به فروشگاه ممکن نبود."); return; }
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) await dispatch(refreshSession());
+        setMessage(error instanceof ApiError ? error.message : new ApiError("NETWORK").message);
+        return;
+      }
       finally { setBusy(false); }
     }
     setMessage("محصول در سبد خرید ثبت شد");
@@ -62,6 +61,8 @@ export function GuestCart({ children }: { children: ReactNode }) {
   const authenticated = useAppSelector(selectIsAuthenticated);
   const cart = useAppSelector(state => state.guestCart);
   const dispatch = useAppDispatch();
+  const sessionError = useAppSelector(state => state.auth.sessionUnavailable ? state.auth.error : null);
+  if (!ready && sessionError) return <p role="alert">{sessionError} <button className="chips-button" onClick={() => void dispatch(refreshSession())}>تلاش دوباره</button></p>;
   if (!ready || !cart.ready) return <p role="status">در حال آماده‌سازی سبد…</p>;
   return <>
     {cart.lines.length > 0 && <section className="workspace-panel"><h2>کالاهای سبد مهمان</h2>
@@ -92,7 +93,7 @@ export function CheckoutButton() {
 export function ReconcileCart({ children }: { children: ReactNode }) {
   const cart = useAppSelector(state => state.guestCart);
   const dispatch = useAppDispatch();
-  const [saveCartLine] = useSaveCartLineMutation();
+  const { mutateAsync: saveCartLine } = useSaveCartLineMutation();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -102,8 +103,10 @@ export function ReconcileCart({ children }: { children: ReactNode }) {
     setError(false);
     try {
       for (const line of cart.lines) {
-        if (!(await saveCartLine({ id: line.id, quantity: line.quantity, merge: true })).error) dispatch(removeLine(line.id));
-        else setError(true);
+        try {
+          await saveCartLine({ id: line.id, quantity: line.quantity, merge: true });
+          dispatch(removeLine(line.id));
+        } catch { setError(true); }
       }
       router.refresh();
     } catch { setError(true); }

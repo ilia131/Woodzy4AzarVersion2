@@ -1,7 +1,7 @@
 "use server";
 
+import { djangoRequest as api } from "@/infrastructure/api/server-api";
 import { cookies } from "next/headers";
-import { api } from "@/lib/catalog";
 import { clearSession, refreshSession, revokeSession, saveSession, sessionCookie } from "@/lib/session";
 
 export type User = { id: number; phone: string; first_name: string; last_name: string; email: string; is_staff: boolean };

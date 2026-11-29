@@ -43,7 +43,9 @@ async function fillLogin(page, phone, password) {
 
 for (const route of paths) {
   test("RTL, route and responsive geometry " + route, { skip: !live && route.startsWith("/admin/") }, async () => {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, storageState: staffState });
+    // The combined auth page redirects signed-in users, so measure its guest layout.
+    const guestAuth = route === "/account/auth";
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, storageState: guestAuth ? undefined : staffState });
     const failures = [];
     page.on("pageerror", error => failures.push(error.message));
     try {
@@ -53,6 +55,7 @@ for (const route of paths) {
       assert.equal(await page.locator("html").getAttribute("lang"), "fa");
       assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
       await page.locator("main h1").waitFor();
+      if (guestAuth) await page.getByRole("button", { name: "ورود", exact: true }).waitFor();
       assert.equal(await page.locator("main h1").count(), 1);
       assert.ok(!(await page.locator("main").textContent()).includes("دریافت اطلاعات ممکن نبود"));
       for (const [width, height] of [[1440, 900], [1280, 900], [1024, 768], [768, 1024], [390, 844], [375, 812], [320, 812]]) {
@@ -370,7 +373,7 @@ test("An invalid refresh token clears the session and allows a fresh login", { s
   } finally { await page.close(); }
 });
 
-test("Dashboard is lazy, private and reuses its RTK Query cache across navigation", { skip: !live }, async () => {
+test("Dashboard is lazy, private and reuses its TanStack Query cache across navigation", { skip: !live }, async () => {
   const guest = await browser.newPage();
   const staff = await browser.newPage({ storageState: staffState });
   const dashboard = base + "/api/dashboard";

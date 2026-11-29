@@ -3,18 +3,14 @@ import { cookies } from "next/headers";
 import { showcaseCategories, showcaseProducts } from "./showcase";
 import type { Category, Listing, Product, Query, Review, SEOMetadata } from "./types";
 
-const apiBase = process.env.DJANGO_API_URL?.replace(/\/+$/, "");
+import { apiBase, djangoRequest as api } from "@/infrastructure/api/server-api";
+
 export const demo = !apiBase && process.env.NODE_ENV !== "production" && process.env.WOODZY_SHOWCASE === "1";
 export const first = (value?: string | string[]) => Array.isArray(value) ? value[0] ?? "" : value ?? "";
 export const normalize = (s: string) => s.replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, " ").replace(/\s+/g, " ").trim().toLocaleLowerCase("fa");
 export const number = new Intl.NumberFormat("fa-IR");
 export const priceInToman = (price: string) => Number(price) / (demo || (process.env.STORE_CURRENCY ?? "IRR") === "IRR" ? 10 : 1);
 export const toman = (price: string) => number.format(priceInToman(price)) + " تومان";
-
-export async function api(path: string, init?: RequestInit): Promise<Response> {
-  if (!apiBase) throw new Error("Django API is not configured.");
-  return fetch(apiBase + "/" + path, { ...init, cache: init?.cache ?? "no-store", signal: init?.signal ?? AbortSignal.timeout(6000) });
-}
 
 async function readData<T>(response: Response): Promise<T | null> {
   if (response.status === 404) return null;

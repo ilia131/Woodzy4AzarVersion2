@@ -6,7 +6,8 @@ import { authorized, list, type Row } from "@/lib/private-api";
 import { first } from "@/lib/catalog";
 import type { Query } from "@/lib/types";
 import type { Field } from "@/features/operations";
-import { orderColumns, paymentColumns, readPage } from "@/features/customer";
+import { orderColumns, paymentColumns } from "@/features/dashboard/columns";
+import { readPage } from "@/lib/pagination";
 
 export const adminNav = [["overview","نمای مدیریت"],["products","مدیریت محصولات"],["editor","ویرایشگر محصول"],["categories","مدیریت دسته‌بندی"],["inventory","مدیریت موجودی"],["orders","مدیریت سفارش‌ها"],["customers","مدیریت مشتریان"],["payments","پرداخت‌ها و درگاه‌ها"],["settings","نظرات، گزارش‌ها و تنظیمات"]] as const;
 const productColumns: [string,string][] = [["title","محصول"],["sku","شناسه"],["price","قیمت"],["stock","موجودی"],["is_active","فعال"]];

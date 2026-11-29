@@ -1,5 +1,5 @@
+import { djangoRequest as api } from "@/infrastructure/api/server-api";
 import { cookies } from "next/headers";
-import { api } from "./catalog";
 
 export const sessionCookie = (kind: "access" | "refresh") =>
   process.env.WOODZY_APP === "admin" ? "woodzy-admin-" + kind : "woodzy-" + kind;

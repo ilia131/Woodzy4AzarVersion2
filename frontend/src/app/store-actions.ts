@@ -1,7 +1,8 @@
 "use server";
 
+import { djangoRequest as api } from "@/infrastructure/api/server-api";
 import { redirect } from "next/navigation";
-import { api, demo } from "@/lib/catalog";
+import { demo } from "@/lib/catalog";
 import { authorized, BackendError } from "@/lib/private-api";
 
 const flows = {
