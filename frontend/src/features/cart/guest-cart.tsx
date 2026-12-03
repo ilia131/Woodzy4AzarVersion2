@@ -2,12 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { ValidatedField, useFormValidation } from "@/components/validated-form";
 import { useSaveCartLineMutation } from "@/features/cart/api";
+import { fieldError } from "@/lib/form-validation";
+import type { Field } from "@/features/operations";
 import { requestError } from "@/infrastructure/api/base-api";
 import { useAppDispatch, useAppSelector } from "@/state/provider";
 import { refreshSession, selectAuthInitialized, selectIsAuthenticated } from "@/features/auth/state";
 import { removeLine, setLine, type GuestLine } from "./state";
+
+const quantityField: Field = { name: "quantity", label: "تعداد", type: "number", min: 1, max: 99, value: 1, required: true };
 
 export function AddToCart({ line, inStock }: { line: Omit<GuestLine, "quantity">; inStock: boolean }) {
   const dispatch = useAppDispatch();
@@ -23,11 +28,13 @@ export function AddToCart({ line, inStock }: { line: Omit<GuestLine, "quantity">
     const timer = window.setTimeout(() => setMessage(""), 5000);
     return () => window.clearTimeout(timer);
   }, [message]);
-  return <form onSubmit={async event => {
+  const form = useFormValidation([quantityField], "product-cart");
+  return <form noValidate onChange={form.change} aria-busy={busy} onSubmit={async event => {
     event.preventDefault();
     if (busy) return;
-    const quantity = Number(new FormData(event.currentTarget).get("quantity"));
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) return;
+    const data = form.validate(event.currentTarget);
+    if (!data) return;
+    const quantity = Number(data.get("quantity"));
     if (!authenticated) {
       if (!cart.lines.some(item => item.id === line.id) && cart.lines.length >= 100) {
         setMessage("سبد به ظرفیت خود رسیده است.");
@@ -49,7 +56,7 @@ export function AddToCart({ line, inStock }: { line: Omit<GuestLine, "quantity">
     }
     setMessage("محصول در سبد خرید ثبت شد");
   }}>
-    <label>تعداد <input name="quantity" type="number" min="1" max="99" defaultValue="1" required/></label>
+    <ValidatedField field={form.rules[0]} formId={form.formId} error={form.errors.quantity}/>
     <button className="button" disabled={!inStock || !ready || !cart.ready || busy}>افزودن به سبد خرید</button>
     {message && <p className="store-toast" role="status">{message}</p>}
   </form>;
@@ -68,10 +75,7 @@ export function GuestCart({ children }: { children: ReactNode }) {
       <p>{authenticated ? "کالاهای باقی‌مانده هنگام ادامه خرید دوباره بررسی می‌شوند." : "قیمت و موجودی هنگام ادامه خرید از فروشگاه بررسی می‌شود."}</p>
       <ul className="guest-lines">{cart.lines.map(line => <li key={line.id}>
         <Link href={"/products/" + encodeURIComponent(line.slug)}>{line.title}</Link>
-        <label>تعداد <input type="number" min={1} max={99} value={line.quantity} onChange={event => {
-          const quantity = event.currentTarget.valueAsNumber;
-          if (Number.isInteger(quantity) && quantity >= 1 && quantity <= 99) dispatch(setLine({ ...line, quantity }));
-        }}/></label>
+        <GuestQuantity line={line}/>
         <button className="chips-button" onClick={() => dispatch(removeLine(line.id))}>حذف کالا</button>
       </li>)}</ul>
       {cart.lines.every(line => line.unitPriceToman !== undefined)
@@ -82,6 +86,27 @@ export function GuestCart({ children }: { children: ReactNode }) {
     {authenticated ? children : cart.lines.length === 0 && <p className="empty">سبد خرید خالی است.</p>}
     <Link href="/products">مرور محصولات</Link>
   </>;
+}
+
+function GuestQuantity({ line }: { line: GuestLine }) {
+  const dispatch = useAppDispatch();
+  const errorId = useId();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string>();
+  return <label>تعداد
+    <input type="number" min={1} max={99} value={draft ?? line.quantity} aria-label="تعداد"
+      aria-invalid={!!error || undefined} aria-describedby={error ? errorId : undefined}
+      onChange={event => {
+        const value = event.currentTarget.value;
+        const data = new FormData();
+        data.set(quantityField.name, value);
+        const feedback = fieldError(quantityField, data);
+        setError(feedback);
+        setDraft(feedback ? value : null);
+        if (!feedback) dispatch(setLine({ ...line, quantity: Number(value) }));
+      }}/>
+    {error && <small id={errorId} className="field-error" role="alert">{error}</small>}
+  </label>;
 }
 
 export function CheckoutButton() {

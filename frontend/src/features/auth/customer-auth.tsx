@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { ValidatedField, useFormValidation } from "@/components/validated-form";
+import type { Field } from "@/features/operations";
 import { UserRound } from "lucide-react";
 import { safeDestination } from "@/lib/redirect-path";
 import { useAppDispatch, useAppSelector } from "@/state/provider";
@@ -20,12 +22,12 @@ export function RouteGate({ children, guest = false, destination, admin = false 
   useEffect(() => {
     if (!ready) return;
     if (guest && verified) router.replace(safeDestination(destination, fallback));
-    else if (!guest && !verified && !error) {
+    else if (!guest && !verified && !unavailable) {
       const next = safeDestination(pathname + window.location.search, fallback);
       router.replace("/login?next=" + encodeURIComponent(next));
     }
-  }, [ready, guest, verified, router, destination, fallback, pathname, error]);
-  if (error && ((!ready && unavailable) || (!guest && ready && !verified))) return <p role="alert">{error} <button onClick={() => void dispatch(refreshSession())}>تلاش دوباره</button></p>;
+  }, [ready, guest, verified, router, destination, fallback, pathname, unavailable]);
+  if (error && unavailable && (!ready || (!guest && !verified))) return <p role="alert">{error} <button onClick={() => void dispatch(refreshSession())}>تلاش دوباره</button></p>;
   return ready && guest !== verified ? children : <p className="container" role="status">در حال بررسی نشست…</p>;
 }
 
@@ -54,6 +56,19 @@ export function AccountMenu() {
   </details>;
 }
 
+const loginFields: Field[] = [
+  { name: "phone", label: "شماره موبایل", type: "tel", required: true, autoComplete: "username" },
+  { name: "password", label: "گذرواژه", type: "password", required: true, autoComplete: "current-password" },
+];
+const registrationFields: Field[] = [
+  loginFields[0],
+  { name: "first_name", label: "نام", autoComplete: "given-name" },
+  { name: "last_name", label: "نام خانوادگی", autoComplete: "family-name" },
+  { name: "email", label: "ایمیل", type: "email", autoComplete: "email" },
+  { ...loginFields[1], autoComplete: "new-password" },
+  { name: "confirmation", label: "تکرار گذرواژه", type: "password", required: true, autoComplete: "new-password", match: "password" },
+];
+
 export function CredentialsForm({ mode, next, admin = false }: { mode: "login" | "register"; next?: string; admin?: boolean }) {
   const registration = mode === "register";
   const destination = safeDestination(next, admin ? "/admin/overview" : "/account/dashboard");
@@ -61,23 +76,25 @@ export function CredentialsForm({ mode, next, admin = false }: { mode: "login" |
   const router = useRouter();
   const [show, setShow] = useState(false);
   const busy = useAppSelector(state => state.auth.isLoading);
-  const error = useAppSelector(state => state.auth.error);
+  const form = useFormValidation(registration ? registrationFields : loginFields, mode);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    if (busy) return;
+    const data = form.validate(event.currentTarget);
+    if (!data) return;
     if (registration) {
-      if (await dispatch(registerUser(form))) router.replace("/login?registered=1&next=" + encodeURIComponent(destination));
+      const result = await dispatch(registerUser(data));
+      if (result.registered) router.replace("/login?registered=1&next=" + encodeURIComponent(destination));
+      else form.failure({ message: result.error, fields: result.fields });
     } else {
-      await dispatch(loginUser(String(form.get("phone") ?? ""), String(form.get("password") ?? "")));
+      const result = await dispatch(loginUser(String(data.get("phone") ?? ""), String(data.get("password") ?? "")));
+      if (result.error) form.failure({ message: result.error });
     }
   }
-  return <form className="workspace-form" onSubmit={submit}>
-    {error && <p role="alert">{error}</p>}
-    <label>شماره موبایل<input name="phone" type="tel" autoComplete="username" maxLength={32} required/></label>
-    {registration && <><label>نام<input name="first_name" autoComplete="given-name"/></label><label>نام خانوادگی<input name="last_name" autoComplete="family-name"/></label>
-      <label>ایمیل<input name="email" type="email" autoComplete="email"/></label></>}
-    <label>گذرواژه<input name="password" type={show ? "text" : "password"} autoComplete={registration ? "new-password" : "current-password"} required maxLength={128}/></label>
-    {registration && <label>تکرار گذرواژه<input name="confirmation" type={show ? "text" : "password"} autoComplete="new-password" required maxLength={128}/></label>}
+  return <form className="workspace-form" noValidate aria-busy={busy} onSubmit={submit} onChange={form.change}>
+    {form.message && <p role="alert">{form.message}</p>}
+    {form.rules.map(field => <ValidatedField key={field.name} field={field} error={form.errors[field.name]} formId={form.formId} reveal={show}/>)}
     <button className="chips-button" type="button" onClick={() => setShow(!show)} aria-pressed={show}>{show ? "پنهان کردن گذرواژه" : "نمایش گذرواژه"}</button>
     <button className="button" disabled={busy}>{busy ? "در حال ارسال…" : registration ? "ساخت حساب" : "ورود"}</button>
   </form>;

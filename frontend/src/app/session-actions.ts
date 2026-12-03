@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { apiFormFailure } from "@/lib/form-validation";
 import { api } from "@/lib/catalog";
 import { clearSession, refreshSession, revokeSession, saveSession, sessionCookie } from "@/lib/session";
 
@@ -59,10 +60,8 @@ export async function createAccount(form: FormData) {
   if (response.ok) return { registered: true };
   if (response.status === 429) return { error: "درخواست‌های ثبت‌نام زیاد است." };
   if (response.status >= 500) return { error: "ثبت‌نام موقتاً در دسترس نیست." };
-  const body: unknown = await response.json().catch(() => null);
-  const details = body && typeof body === "object" ? Object.values(body).flat()
-    .filter((value): value is string => typeof value === "string").slice(0, 4).join(" ") : "";
-  return { error: details || "اطلاعات ثبت‌نام را بررسی کنید." };
+  const failure = apiFormFailure(response.status, await response.json().catch(() => undefined));
+  return { error: failure.message, fields: failure.fields };
 }
 
 export async function endSession() {

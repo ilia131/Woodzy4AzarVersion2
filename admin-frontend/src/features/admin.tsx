@@ -1,3 +1,4 @@
+import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { ApiTable, DataTable, MutationForm, Panel, ServiceIssue } from "@/components/workspace";
@@ -14,7 +15,7 @@ const identify = (value: Row) => String(value.id);
 const rowId = (query: Query) => { const id = first(query.id); return /^[1-9]\d{0,15}$/.test(id) ? id : ""; };
 const lookup = (route: string, search: string) => route + (search ? "?q=" + encodeURIComponent(search) : "");
 function SearchAdmin({ path, value, label }: { path: string; value: string; label: string }) {
-  return <form action={path} className="search-form"><label className="field"><input name="q" aria-label={label} placeholder={label} defaultValue={value} maxLength={100}/></label><button className="button">جست‌وجو</button></form>;
+  return <SearchForm action={path} className="search-form" label={label} value={value} placeholder={label} maxLength={100}/>;
 }
 function listed(path: string, query: Query, searchKey = "search") {
   const q = first(query.q).trim().slice(0, 100);
@@ -116,7 +117,7 @@ async function Inventory({ query }: { query: Query }) {
   const id = rowId(query);
   const selected = id ? await authorized("admin/products/" + id + "/") : null;
   return <><Panel title="اصلاح موجودی">{selected && <><p>{selected.title} · موجودی {selected.stock}</p><MutationForm operation="stock" id={id} returnTo={"/admin/inventory?id=" + id} label="ثبت تغییر موجودی" fields={[
-    {name:"operation_id",label:"",type:"hidden",value:randomUUID()},{name:"delta",label:"تغییر تعداد (مثبت یا منفی)",type:"number",required:true},
+    {name:"operation_id",label:"",type:"hidden",value:randomUUID()},{name:"delta",label:"تغییر تعداد (مثبت یا منفی)",type:"number",min:-2147483647,required:true},
   ]}/></>}
   <ApiTable endpoint="admin/products/" route="/admin/inventory" page={readPage(query)} columns={productColumns} actions={row => <Link href={"/admin/inventory?id=" + row.id}>انتخاب کالا</Link>}/></Panel>
   <Panel title="دفتر تغییرات موجودی"><ApiTable endpoint={"admin/inventory/movements/" + (id ? "?product_id_snapshot=" + id : "")} columns={[["product_id_snapshot","کالا"],["order_id","سفارش"],["kind","نوع"],["available_delta","تغییر"],["created_at","زمان"]]}/></Panel></>;
@@ -168,7 +169,7 @@ async function RankingSettings() {
       ["affordability","قیمت مناسب"], ["freshness","تازگی"], ["featured","ویژه"],
     ];
     return <MutationForm operation="rankingWeights" id={identify(weights)} returnTo="/admin/settings"
-      fields={fields.map(([name,label]) => ({name,label,value:String(weights[name] ?? "")}))} label="ذخیره وزن‌های رتبه‌بندی"/>;
+      fields={fields.map(([name,label]) => ({name,label,type:"number",min:0,max:100,required:true,value:String(weights[name] ?? "")}))} label="ذخیره وزن‌های رتبه‌بندی"/>;
   } catch (error) { return <ServiceIssue error={error}/>; }
 }
 
@@ -191,12 +192,10 @@ async function SEOAudit({ query }: { query: Query }) {
       await authorized("admin/seo-audit/?" + params);
     const labels = { total: "کل محصولات", complete: "کامل", completion_percentage: "درصد تکمیل" };
     return <Panel title="ممیزی سئوی محصولات">
-      <form action="/admin/settings" className="workspace-form">
-        <label>محصول<input name="seo_search" defaultValue={search}/></label>
-        <label>وضعیت<select name="seo_status" defaultValue={status}><option value="">همه</option>
-          {Object.entries(seoWarnings).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <button className="button">اعمال فیلتر</button>
-      </form>
+      <SearchForm action="/admin/settings" className="workspace-form" label="محصول" name="seo_search"
+        maxLength={100} value={search} button="اعمال فیلتر" filters={[
+          { name: "seo_status", label: "وضعیت", type: "select", value: status, options: [["", "همه"], ...Object.entries(seoWarnings)] },
+        ]}/>
       <dl>{Object.entries(data.summary).map(([key,count]) => <div key={key}>
         <dt>{labels[key as keyof typeof labels] || seoWarnings[key] || key}</dt><dd>{count}</dd></div>)}</dl>
       <DataTable rows={data.results.map(row => ({ ...row, warnings: row.warnings.map(code => seoWarnings[code] ?? code).join("، ") || "کامل" }))}
@@ -221,7 +220,7 @@ async function Settings({ query }: { query: Query }) {
     <Panel title="محبوب‌ترین محصولات"><ApiTable endpoint="admin/reports/popular-products/" columns={[["title","محصول"],["favorite_count","علاقه‌مندی‌ها"],["view_count","بازدید"]]}/></Panel>
     <Panel title="دسته‌های محبوب"><ApiTable endpoint="admin/reports/popular-categories/" columns={[["name","دسته"],["description","توضیح"]]}/></Panel>
     <Panel title="وزن‌های رتبه‌بندی"><RankingSettings/></Panel>
-    <Panel title="تنظیمات پیشنهادها">{policy ? <MutationForm operation="recommendation" returnTo="/admin/settings" label="ذخیره تنظیمات" fields={policyFields.map(([name,label]) => ({name,label,value:String(policy[name] ?? "")}))}/> : <ServiceIssue error={policyError}/>}</Panel></>;
+    <Panel title="تنظیمات پیشنهادها">{policy ? <MutationForm operation="recommendation" returnTo="/admin/settings" label="ذخیره تنظیمات" fields={policyFields.map(([name,label]) => ({name,label,value:String(policy[name] ?? ""),required:true}))}/> : <ServiceIssue error={policyError}/>}</Panel></>;
 }
 export async function adminSection(section: string, query: Query) {
   try {

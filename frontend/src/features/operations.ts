@@ -1,5 +1,18 @@
 import type { Row } from "@/lib/private-api";
-export type Field = { name: string; label: string; type?: "number" | "email" | "tel" | "password" | "textarea" | "checkbox" | "file" | "select" | "hidden"; required?: boolean; options?: [string, string][]; min?: number; value?: string | number | boolean };
+export type Field = {
+  name: string;
+  label: string;
+  type?: "number" | "decimal" | "float" | "email" | "tel" | "url" | "password" | "textarea" | "checkbox" | "radio" | "file" | "select" | "hidden";
+  required?: boolean;
+  options?: [string, string][];
+  min?: number;
+  max?: number;
+  minLength?: number;
+  maxLength?: number;
+  match?: string;
+  autoComplete?: string;
+  value?: string | number | boolean;
+};
 type Operation = { method: "POST" | "PATCH" | "DELETE"; path: (id: string) => string; fields: string[]; integers?: string[]; booleans?: string[]; nullables?: string[]; uuid?: string; multipart?: boolean; result?: (row: Row) => string };
 
 const address = ["label", "recipient_name", "recipient_phone", "province", "city", "address_line", "postal_code", "is_default"];

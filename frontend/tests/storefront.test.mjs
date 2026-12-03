@@ -232,13 +232,21 @@ test("Django registration, address CRUD and review moderation", { skip: !live },
     for (const [name, value] of [["عنوان آدرس", "آدرس آزمایش"], ["گیرنده", "گیرنده آزمایش"], ["شماره گیرنده", phone], ["استان", "تهران"], ["شهر", "تهران"], ["کد پستی", "1234567890"], ["نشانی", "خیابان آزمایش"]]) {
       await address.getByLabel(name, { exact: true }).fill(value);
     }
+    const postal = address.getByLabel("کد پستی", { exact: true });
+    await postal.fill("123");
+    await address.getByRole("button", { name: "ثبت آدرس" }).click();
+    await address.getByText("کد پستی ۱۰ رقمی وارد کنید.").waitFor();
+    await postal.fill("۱۲۳۴۵-۶۷۸۹۰");
+    await address.getByRole("alert").waitFor({ state: "detached" });
     await address.getByRole("button", { name: "ثبت آدرس" }).click();
     await customer.getByText("آدرس آزمایش · خیابان آزمایش").click();
     const edit = customer.locator("details").filter({ hasText: "آدرس آزمایش · خیابان آزمایش" });
     await edit.getByLabel("نشانی", { exact: true }).fill("کوچه آزمایش");
     await edit.getByRole("button", { name: "ذخیره آدرس" }).click();
-    await customer.getByText("آدرس آزمایش · کوچه آزمایش").click();
-    await customer.getByRole("button", { name: "حذف آدرس", exact: true }).click();
+    const updatedAddress = customer.locator("details").filter({ hasText: "آدرس آزمایش · کوچه آزمایش" });
+    await updatedAddress.waitFor();
+    if (!await updatedAddress.evaluate(element => element.open)) await updatedAddress.locator("summary").click();
+    await updatedAddress.getByRole("button", { name: "حذف آدرس", exact: true }).click();
     await customer.getByText("آدرس آزمایش · کوچه آزمایش").waitFor({ state: "detached" });
 
     await customer.goto(base + product + "?tab=reviews");
@@ -413,4 +421,150 @@ test("Dashboard is lazy, private and reuses its RTK Query cache across navigatio
     await guest.close();
     await staff.close();
   }
+});
+
+test("guest dashboard redirects to sign-in and preserves the requested destination", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(base + "/account/dashboard?tab=orders");
+    await page.waitForURL(url => url.pathname === "/login");
+    assert.equal(new URL(page.url()).searchParams.get("next"), "/account/dashboard?tab=orders");
+    await page.getByRole("button", { name: "ورود", exact: true }).waitFor();
+    assert.equal(await page.getByText("خوش آمدید", { exact: false }).count(), 0);
+    await page.getByRole("link", { name: "ثبت‌نام", exact: true }).click();
+    await page.getByRole("button", { name: "ساخت حساب", exact: true }).waitFor();
+  } finally { await page.close(); }
+});
+
+test("signed-in dashboard displays account content without authentication forms or links", { skip: !live }, async () => {
+  const page = await browser.newPage({ storageState: staffState });
+  try {
+    const dashboard = base + "/account/dashboard";
+    for (const path of ["/account/dashboard", "/account/auth", "/login", "/register"]) {
+      await page.goto(base + path);
+      await page.waitForURL(dashboard);
+      await page.getByText("خوش آمدید", { exact: false }).waitFor();
+      assert.equal(await page.getByRole("link", { name: "ورود و ثبت‌نام" }).count(), 0);
+      assert.equal(await page.locator("main form input[name=password]").count(), 0);
+    }
+  } finally { await page.close(); }
+});
+
+test("registration validates required fields, phone, email, password and confirmation before sending", async () => {
+  const page = await browser.newPage();
+  try {
+    let posts = 0;
+    page.on("request", request => { if (request.method() === "POST") posts++; });
+    await page.goto(base + "/register");
+    const form = page.locator("main form");
+    const submit = form.getByRole("button", { name: "ساخت حساب", exact: true });
+    const phone = form.getByLabel("شماره موبایل", { exact: true });
+    const email = form.getByLabel("ایمیل", { exact: true });
+    const password = form.getByLabel("گذرواژه", { exact: true });
+    const confirmation = form.getByLabel("تکرار گذرواژه", { exact: true });
+    await submit.waitFor();
+    posts = 0;
+    await submit.click();
+    const errorId = await phone.getAttribute("aria-describedby");
+    assert.ok(errorId);
+    assert.equal(await phone.getAttribute("aria-invalid"), "true");
+    await form.getByText("این فیلد الزامی است.").first().waitFor();
+    await phone.fill("123");
+    await email.fill("address-without-domain");
+    await password.fill("short");
+    await confirmation.fill("different");
+    await email.press("Enter");
+    await form.getByText("ایمیل معتبر وارد کنید.").waitFor();
+    await form.getByText("تکرار گذرواژه یکسان نیست.").waitFor();
+    await form.getByText("حداقل 8 نویسه وارد کنید.").waitFor();
+    await phone.fill("۰۹۱۲۱۲۳۴۵۶۷");
+    await email.fill("someone@example.com");
+    await password.fill("Long-example-password-82!");
+    await confirmation.fill("Long-example-password-82!");
+    assert.equal(await phone.getAttribute("aria-invalid"), null);
+    assert.equal(await form.getByRole("alert").count(), 0);
+    assert.equal(await email.inputValue(), "someone@example.com");
+    assert.equal(posts, 0);
+  } finally { await page.close(); }
+});
+
+test("quantity validation stops invalid submissions and clears its message when corrected", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(base + product);
+    const form = page.locator(".detail-actions form");
+    const quantity = form.getByLabel("تعداد", { exact: true });
+    const submit = form.getByRole("button", { name: "افزودن به سبد خرید" });
+    for (const invalid of ["0", "100", "1.5"]) {
+      await quantity.fill(invalid);
+      await submit.click();
+      await form.getByRole("alert").waitFor();
+      assert.equal(await quantity.getAttribute("aria-invalid"), "true");
+      assert.equal(await quantity.inputValue(), invalid);
+    }
+    await quantity.fill("2");
+    await form.getByRole("alert").waitFor({ state: "detached" });
+    await submit.click();
+    await form.getByRole("status").filter({ hasText: "محصول در سبد خرید ثبت شد" }).waitFor();
+  } finally { await page.close(); }
+});
+
+test("admin product editor checks price precision, discount and image type", { skip: !live }, async () => {
+  const page = await browser.newPage({ storageState: staffState });
+  try {
+    await page.goto(adminBase + "/admin/editor");
+    const form = page.locator("main form").filter({ has: page.getByRole("button", { name: "ذخیره محصول" }) });
+    const price = form.getByLabel("قیمت", { exact: true });
+    const discount = form.getByLabel("قیمت تخفیف", { exact: true });
+    await price.fill("10.001");
+    await discount.fill("20");
+    await form.getByLabel("تصویر اصلی").setInputFiles({ name: "invalid.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg/>") });
+    await form.getByRole("button", { name: "ذخیره محصول" }).click();
+    await form.getByText("تصویر باید JPEG، PNG یا WebP باشد.").waitFor();
+    assert.equal(await price.getAttribute("aria-invalid"), "true");
+    await price.fill("10.00");
+    assert.equal(await price.getAttribute("aria-invalid"), null);
+    await form.getByRole("button", { name: "ذخیره محصول" }).click();
+    await form.getByText("قیمت تخفیف باید کمتر از قیمت اصلی باشد.").waitFor();
+    await price.fill("30.00");
+    assert.equal(await price.getAttribute("aria-invalid"), null);
+    assert.equal(await discount.getAttribute("aria-invalid"), null);
+    assert.equal(await discount.inputValue(), "20");
+    await form.getByLabel("تصویر اصلی").setInputFiles({
+      name: "too-large.png", mimeType: "image/png", buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
+    });
+    await form.getByText("حجم تصویر نباید بیشتر از ۵ مگابایت باشد.").waitFor();
+  } finally { await page.close(); }
+});
+
+test("server field errors preserve a registration form's input", { skip: !live }, async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(base + "/register");
+    const form = page.locator("main form");
+    const phone = form.getByLabel("شماره موبایل", { exact: true });
+    const password = "Valid-duplicate-test-197!";
+    await phone.fill(process.env.WOODZY_TEST_STAFF_PHONE);
+    await form.getByLabel("گذرواژه", { exact: true }).fill(password);
+    await form.getByLabel("تکرار گذرواژه", { exact: true }).fill(password);
+    let send;
+    const waitToSend = new Promise(resolve => { send = resolve; });
+    await page.route("**/register", async route => {
+      if (route.request().method() === "POST") await waitToSend;
+      await route.continue();
+    });
+    try {
+      await form.getByRole("button", { name: "ساخت حساب" }).click();
+      const pending = form.getByRole("button", { name: "در حال ارسال…" });
+      await pending.waitFor();
+      assert.equal(await pending.isDisabled(), true);
+    } finally { send(); }
+    await form.getByRole("alert").first().waitFor();
+    const errorId = await phone.getAttribute("aria-describedby");
+    assert.ok(errorId);
+    assert.equal(await phone.inputValue(), process.env.WOODZY_TEST_STAFF_PHONE);
+    await phone.fill("09129991234");
+    assert.equal(await phone.getAttribute("aria-describedby"), null);
+    assert.equal(await form.getByRole("alert").count(), 0);
+  } finally { await page.close(); }
 });

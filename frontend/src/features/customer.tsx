@@ -4,29 +4,22 @@ import { orderColumns, paymentColumns } from "@/features/dashboard/columns";
 export { orderColumns, paymentColumns } from "@/features/dashboard/columns";
 import Link from "next/link";
 import { RecoveryForms, StoreFeedback } from "@/components/store-forms";
-import { CredentialsForm, RouteGate } from "@/features/auth/customer-auth";
 import { ApiTable, DataTable, MutationForm, Panel, ServiceIssue, value } from "@/components/workspace";
 import type { Field } from "./operations";
 import { authorized, list, type Row } from "@/lib/private-api";
 import { first, number } from "@/lib/catalog";
 import type { Query } from "@/lib/types";
 
-export const accountNav = [["auth", "ورود و ثبت‌نام"], ["recovery", "بازیابی گذرواژه"], ["dashboard", "داشبورد"], ["profile", "پروفایل و آدرس‌ها"], ["orders", "سفارش‌ها"], ["activity", "پرداخت‌ها و دیدگاه‌ها"]] as const;
+export const accountNav = [["recovery", "بازیابی گذرواژه"], ["dashboard", "داشبورد"], ["profile", "پروفایل و آدرس‌ها"], ["orders", "سفارش‌ها"], ["activity", "پرداخت‌ها و دیدگاه‌ها"]] as const;
 
-export function AuthForms({ query }: { query: Query }) {
-  return <RouteGate guest destination={first(query.next)}>
-    <Panel title="ورود"><CredentialsForm mode="login" next={first(query.next)}/>
-      <Link href="/forgot-password">گذرواژه را فراموش کرده‌اید؟</Link></Panel>
-    <Panel title="ثبت‌نام"><CredentialsForm mode="register" next={first(query.next)}/></Panel>
-  </RouteGate>;
-}
 export async function Recovery({ query }: { query: Query }) {
   let loggedIn = false;
   try { await authorized("auth/me/"); loggedIn = true; } catch {}
   return <Panel title="گذرواژه حساب"><StoreFeedback result={first(query.store)}/><RecoveryForms authenticated={loggedIn}/>{loggedIn ? <MutationForm operation="password" returnTo="/account/recovery" label="تغییر گذرواژه" fields={[
     { name: "old_password", label: "گذرواژه فعلی", type: "password", required: true },
     { name: "password", label: "گذرواژه جدید", type: "password", required: true },
-  ]}/> : <Link href="/account/auth" className="inline-link">ورود به حساب</Link>}</Panel>;
+    { name: "confirmation", label: "تکرار گذرواژه", type: "password", required: true, match: "password" },
+  ]}/> : <Link href="/login" className="inline-link">ورود به حساب</Link>}</Panel>;
 }
 const addressFields = (row: Row = {}): Field[] => [
   { name: "label", label: "عنوان آدرس" }, { name: "recipient_name", label: "گیرنده", required: true },
@@ -75,7 +68,6 @@ export const readPage = (query: Query) => Math.min(100000, Math.max(1, parseInt(
 export async function customerSection(section: string, query: Query) {
   try {
     switch (section) {
-      case "auth": return <AuthForms query={query}/>;
       case "recovery": return await Recovery({ query });
       case "dashboard": return <Dashboard version={await dashboardRevision()}/>;
       case "profile": return await Profile({ query });

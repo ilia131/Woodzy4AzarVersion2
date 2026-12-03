@@ -25,9 +25,10 @@ export async function saveFavorite(form: FormData) {
     if (!access) redirect("/favorites");
     const response = await api("favorites/" + id + "/", {
       method: remove ? "DELETE" : "POST", headers: { Authorization: "Bearer " + access },
-    });
+    }).catch(() => null);
+    if (!response) return "اتصال به فروشگاه برقرار نشد.";
     if ([401, 403].includes(response.status)) redirect("/favorites");
-    if (!response.ok) throw new Error("به‌روزرسانی علاقه‌مندی ممکن نبود.");
+    if (!response.ok) return "به‌روزرسانی علاقه‌مندی ممکن نبود.";
     await markDashboardChanged();
   }
   revalidatePath("/", "layout");
