@@ -36,7 +36,14 @@ export function Header() {
 }
 export function Footer() {
   return <footer className="footer"><div className="container">
-    <div className="footer-main"><div><Brand/><p>مبلمان و اشیایی برای خانه‌هایی که داستان خودشان را دارند.</p></div>
+    <div className="footer-main"><div><Brand/><p>مبلمان و اشیایی برای خانه‌هایی که داستان خودشان را دارند.</p>
+        <div className="mt-5 flex flex-col gap-2">
+          <h3>پشتیبانی مشتریان</h3>
+          <a href="tel:09352505353" dir="rtl" className="flex items-center gap-2 transition-colors hover:text-green-600">
+            <span aria-hidden="true">☎</span>
+            <span dir="ltr">0935 250 5353</span>
+          </a>
+        </div></div>
       <div><h3>فروشگاه</h3><Link href="/products">همه محصولات</Link><Link href="/categories">دسته‌بندی‌ها</Link><Link href="/favorites">علاقه‌مندی‌ها</Link></div>
       <div><h3>وودزی هوم</h3><Link prefetch={false} href="/about">درباره ما</Link><Link prefetch={false} href="/about#contact">تماس و نمایشگاه</Link><Link prefetch={false} href="/about#faq">پرسش‌های متداول</Link></div>
       <div><h3>الهام برای خانه</h3><Link prefetch={false} href="/#lookbook"><Instagram size={17}/> گالری چیدمان</Link><Link href="/search"><Search size={17}/> جست‌وجوی محصولات</Link></div>

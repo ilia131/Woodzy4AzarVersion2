@@ -10,7 +10,6 @@ staticfiles
 **/.env.*
 **/node_modules
 **/.next
-**/src/shared
 **/*.pem
 **/*.key
 **/*.p12
