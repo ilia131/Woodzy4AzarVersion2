@@ -4,7 +4,7 @@ import { orderColumns, paymentColumns } from "@/features/dashboard/columns";
 export { orderColumns, paymentColumns } from "@/features/dashboard/columns";
 import Link from "next/link";
 import { RecoveryForms, StoreFeedback } from "@/components/store-forms";
-import { CredentialsForm, RouteGate } from "@/features/auth/customer-auth";
+import { CredentialsForm } from "@/features/auth/customer-auth";
 import { ApiTable, DataTable, MutationForm, Panel, ServiceIssue, value } from "@/components/workspace";
 import type { Field } from "./operations";
 import { authorized, list, type Row } from "@/lib/private-api";
@@ -14,11 +14,11 @@ import type { Query } from "@/lib/types";
 export const accountNav = [["auth", "ورود و ثبت‌نام"], ["recovery", "بازیابی گذرواژه"], ["dashboard", "داشبورد"], ["profile", "پروفایل و آدرس‌ها"], ["orders", "سفارش‌ها"], ["activity", "پرداخت‌ها و دیدگاه‌ها"]] as const;
 
 export function AuthForms({ query }: { query: Query }) {
-  return <RouteGate guest destination={first(query.next)}>
+  return <>
     <Panel title="ورود"><CredentialsForm mode="login" next={first(query.next)}/>
       <Link href="/forgot-password">گذرواژه را فراموش کرده‌اید؟</Link></Panel>
     <Panel title="ثبت‌نام"><CredentialsForm mode="register" next={first(query.next)}/></Panel>
-  </RouteGate>;
+  </>;
 }
 export async function Recovery({ query }: { query: Query }) {
   let loggedIn = false;
@@ -28,11 +28,11 @@ export async function Recovery({ query }: { query: Query }) {
     { name: "password", label: "گذرواژه جدید", type: "password", required: true },
   ]}/> : <Link href="/account/auth" className="inline-link">ورود به حساب</Link>}</Panel>;
 }
-const addressFields = (row: Row = {}): Field[] => [
-  { name: "label", label: "عنوان آدرس" }, { name: "recipient_name", label: "گیرنده", required: true },
-  { name: "recipient_phone", label: "شماره گیرنده", type: "tel", required: true }, { name: "province", label: "استان", required: true },
+export const addressFields = (row: Row = {}, checkout = false): Field[] => [
+  { name: "label", label: "عنوان آدرس" }, { name: "recipient_name", label: checkout ? "نام و نام خانوادگی گیرنده" : "گیرنده", required: true },
+  { name: "recipient_phone", label: checkout ? "شماره موبایل" : "شماره گیرنده", type: "tel", required: true }, { name: "province", label: "استان", required: true },
   { name: "city", label: "شهر", required: true }, { name: "postal_code", label: "کد پستی", required: true },
-  { name: "address_line", label: "نشانی", type: "textarea", required: true }, { name: "is_default", label: "آدرس پیش‌فرض", type: "checkbox" },
+  { name: "address_line", label: checkout ? "آدرس کامل" : "نشانی", type: "textarea", required: true }, { name: "is_default", label: "آدرس پیش‌فرض", type: "checkbox" },
 ].map(f => ({ ...f, value: row[f.name] as string | boolean | undefined })) as Field[];
 export async function Profile({ query }: { query: Query }) {
   const page = readPage(query);
@@ -55,7 +55,7 @@ export async function Orders({ query }: { query: Query }) {
   if (!/^\d+$/.test(id)) return <Panel title="سفارش‌های من"><ApiTable endpoint="orders/" columns={orderColumns} page={readPage(query)} route="/account/orders" actions={order => <Link className="inline-link" href={"/account/orders?id=" + order.id}>جزئیات</Link>}/></Panel>;
   const order = await authorized("orders/" + id + "/");
   return <Panel title={"سفارش " + order.order_number}>
-    <DataTable rows={[order]} columns={orderColumns}/><h3>اقلام سفارش</h3><DataTable rows={order.items} columns={[["product_title","محصول"],["quantity","تعداد"],["line_total","جمع"]]}/>
+    <DataTable rows={[order]} columns={orderColumns}/>{Boolean(order.notes) && <p>توضیحات سفارش {String(order.notes)}</p>}<h3>اقلام سفارش</h3><DataTable rows={order.items} columns={[["product_title","محصول"],["quantity","تعداد"],["line_total","جمع"]]}/>
     <p>{value(order,"shipping_address_snapshot.city")} · {value(order,"shipping_address_snapshot.address_line")}</p>
     {order.status === "pending_payment" && <div className="actions"><Link className="button" href={"/checkout/payment?order=" + id}>پرداخت</Link><MutationForm operation="cancelOrder" id={id} returnTo={"/account/orders?id=" + id} label="لغو سفارش"/></div>}
   </Panel>;

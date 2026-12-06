@@ -8,7 +8,7 @@ from rest_framework.exceptions import APIException, AuthenticationFailed, Valida
 from accounts.models import User
 from core.admin_api import audit
 from products.selectors import visible_products
-from .models import Address, CartItem
+from .models import Address, CartAddition, CartItem
 from .selectors import cart_items, owned_addresses, owned_cart_items
 
 
@@ -127,6 +127,7 @@ def cart_summary(queryset):
         output_field=DecimalField(max_digits=26, decimal_places=2),
     )
     counts = eligible.aggregate(available_item_count=Count('pk'), subtotal=Sum(line_total, default=0))
+    counts['quantity'] = queryset.aggregate(total=Sum('quantity', default=0))['total']
     return {**counts, 'currency': settings.CURRENCY}
 
 
@@ -138,3 +139,16 @@ def merge_guest_cart_item(user, product_id, quantity):
         return existing
     item, _ = upsert_cart_item(account, product_id, quantity)
     return item
+
+
+@transaction.atomic
+def add_cart_quantity(user, product_id, quantity, key):
+    account = lock_customer(user)
+    receipt = CartAddition.objects.filter(user=account, key=key).first()
+    if receipt:
+        if (receipt.product_id, receipt.quantity) != (product_id, quantity):
+            raise ValidationError({'key': 'This key was already used for a different cart addition.'})
+        return
+    existing = owned_cart_items(account).filter(product_id=product_id).first()
+    upsert_cart_item(account, product_id, quantity + (existing.quantity if existing else 0))
+    CartAddition.objects.create(user=account, key=key, product_id=product_id, quantity=quantity)

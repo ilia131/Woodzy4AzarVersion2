@@ -18,7 +18,7 @@ class ProductWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = ('id', 'title', 'slug', 'short_description', 'description', 'main_image', 'price',
-                  'discount_price', 'stock', 'stock_revision', 'sku', 'category', 'is_active', 'is_featured', 'created_at', 'updated_at')
+                  'discount_price', 'variant_group', 'variant_color', 'variant_size', 'stock', 'stock_revision', 'sku', 'category', 'is_active', 'is_featured', 'created_at', 'updated_at')
 
     def create(self, validated_data):
         validated_data.pop('stock_revision', None)

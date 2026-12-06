@@ -4,10 +4,19 @@ import { markDashboardChanged } from "@/lib/dashboard-revision";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { authorized, BackendError } from "@/lib/private-api";
+import { backendFieldErrors, type FormResult } from "@/features/form-validation";
 import { operations, type OperationKey } from "@/features/operations";
 
 const routes = /^\/(?:account\/(?:auth|recovery|dashboard|profile|orders|activity)|checkout\/(?:cart|details|payment|result)|admin\/(?:overview|products|editor|categories|inventory|orders|customers|payments|settings))(?:\?[^#]*)?$/;
-export async function mutate(op: OperationKey, id: string, returnTo: string, form: FormData) {
+export async function mutate(op: OperationKey, id: string, returnTo: string, form: FormData): Promise<void> {
+  await submitMutation(op, id, returnTo, form, false);
+}
+
+export async function mutateCustomer(op: OperationKey, id: string, returnTo: string, form: FormData): Promise<FormResult> {
+  return submitMutation(op, id, returnTo, form, true);
+}
+
+async function submitMutation(op: OperationKey, id: string, returnTo: string, form: FormData, inline: boolean): Promise<FormResult> {
   if (!Object.hasOwn(operations, op) || !routes.test(returnTo) || (id && !/^\d{1,16}$/.test(id))) redirect("/");
   if (process.env.WOODZY_TEST_PAYMENTS !== "1" &&
     (op === "simulate" || (op === "payment" && form.get("provider") === "mock"))) {
@@ -40,6 +49,13 @@ export async function mutate(op: OperationKey, id: string, returnTo: string, for
     if ("result" in operation) destination = operation.result(result);
   } catch (error) {
     outcome = error instanceof BackendError ? String(error.status) : "unavailable";
+    if (inline && outcome !== "401") {
+      if (error instanceof BackendError && outcome === "400") return backendFieldErrors(error.details, operation.fields);
+      return { error: outcome === "409" ? "وضعیت یا موجودی تغییر کرده است. سبد را بررسی کنید." :
+        outcome === "429" ? "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید." :
+        outcome === "404" && op === "order" ? "آدرس انتخاب‌شده در دسترس نیست." :
+        "درخواست انجام نشد. دوباره تلاش کنید." };
+    }
   }
   if (outcome === "401") redirect("/login?next=" + encodeURIComponent(returnTo));
   if (destination) redirect(destination);

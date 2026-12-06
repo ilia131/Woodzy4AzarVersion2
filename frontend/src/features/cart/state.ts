@@ -1,6 +1,6 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
-export type GuestLine = { id: number; title: string; slug: string; quantity: number; unitPriceToman?: number };
+export type GuestLine = { id: number; title: string; slug: string; quantity: number; unitPriceToman?: number; key?: string };
 const cart = createSlice({
   name: "guestCart", initialState: { ready: false, lines: [] as GuestLine[] },
   reducers: {

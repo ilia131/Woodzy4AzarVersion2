@@ -1,4 +1,5 @@
 from unittest.mock import patch
+from uuid import uuid4
 
 from django.db import IntegrityError, transaction
 from rest_framework.test import APIClient
@@ -32,6 +33,29 @@ class CheckoutTests(CatalogTestCase):
     def checkout(self, address_id=None, **extra):
         return self.client.post(ORDERS, {'address_id': self.address.pk if address_id is None else address_id, **extra},
                                 format='json')
+
+    def test_checkout_retry_does_not_consume_new_cart(self):
+        self.cart_line()
+        key = str(uuid4())
+        first = self.checkout(checkout_key=key, notes='تماس قبل از ارسال')
+        self.assertEqual(first.status_code, 201)
+        new_line = self.cart_line()
+        self.assertEqual(self.checkout(checkout_key=key, notes='تماس قبل از ارسال').data['id'], first.data['id'])
+        self.assertEqual(self.checkout(checkout_key=key, notes='changed').status_code, 409)
+        self.assertTrue(CartItem.objects.filter(pk=new_line.pk).exists())
+        self.assertEqual(Order.objects.count(), 1)
+
+    def test_cart_addition_is_incremental_and_idempotent(self):
+        self.cart_line(1)
+        endpoint = '/api/v1/cart/items/add/'
+        data = {'product_id': self.product.pk, 'quantity': 2, 'key': str(uuid4())}
+        self.assertEqual(self.client.post(endpoint, data, format='json').status_code, 204)
+        self.assertEqual(self.client.post(endpoint, data, format='json').status_code, 204)
+        self.assertEqual(self.client.post(endpoint, {**data, 'quantity': 1}, format='json').status_code, 400)
+        self.assertEqual(self.client.get('/api/v1/cart/').data['summary']['quantity'], 3)
+        CartItem.objects.all().delete()
+        self.assertEqual(self.client.post(endpoint, data, format='json').status_code, 204)
+        self.assertFalse(CartItem.objects.exists())
 
     def test_create_order_from_multiple_products_and_clear_only_own_cart(self):
         other = self.user(2)

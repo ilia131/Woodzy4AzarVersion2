@@ -39,15 +39,21 @@ def snapshot_item(cart_item):
     )
 
 
-def place_order(user, address_id):
+def place_order(user, address_id, notes="", checkout_key=None):
     # Reclaim expired holds before acquiring checkout locks.
     expire_due(product_ids=owned_cart_items(user).values('product_id'))
-    return place_order_locked(user, address_id)
+    return place_order_locked(user, address_id, notes, checkout_key)
 
 
 @transaction.atomic
-def place_order_locked(user, address_id):
+def place_order_locked(user, address_id, notes="", checkout_key=None):
     account = lock_customer(user)
+    if checkout_key is not None:
+        existing = Order.objects.filter(user=account, checkout_key=checkout_key).first()
+        if existing:
+            if existing.shipping_address_id != address_id or existing.notes != notes:
+                raise CheckoutConflict('Checkout key was already used with different details.')
+            return existing
     address = get_object_or_404(owned_addresses(account), pk=address_id)
     rows = list(owned_cart_items(account).order_by('pk'))
     if not rows:
@@ -70,6 +76,8 @@ def place_order_locked(user, address_id):
         user=account,
         order_number=uuid4().hex,
         shipping_address=address,
+        notes=notes,
+        checkout_key=checkout_key,
         shipping_address_snapshot={field: getattr(address, field) for field in SHIPPING_FIELDS},
         currency=settings.CURRENCY,
         subtotal=subtotal,

@@ -322,3 +322,16 @@ input, select { color: var(--text); }
 .guest-lines li { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .guest-lines input { width: 65px; }
 .store-toast { position: fixed; z-index: 20; inset-block-end: 16px; inset-inline-end: 12px; max-width: calc(100vw - 24px); padding: 10px 16px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-small); pointer-events: none; }
+
+.cart-link { position: relative; }
+.cart-count {
+  position: absolute; inset-block-start: -4px; inset-inline-end: -4px;
+  min-width: 19px; padding-inline: 4px; border-radius: 12px;
+  background: #cae1f7; color: #152231; font-size: .7rem; text-align: center;
+}
+.cart-controls, .mobile-account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mobile-account { width: 100%; padding-block-start: 6px; }
+.field-error, .form-error { color: #a12323; }
+.form-error { grid-column: 1 / -1; margin: 0; }
+.workspace-form [aria-invalid="true"] { border-color: #a12323; }
+.cart-controls input { width: 5rem; font: inherit; }

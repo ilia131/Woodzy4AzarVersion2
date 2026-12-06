@@ -31,6 +31,7 @@ function Products({ query }: { query: Query }) {
 }
 const productFields = (options: [string,string][], row?: Row): Field[] => [
   { name: "title", label: "عنوان", required: true }, ...(!row ? [{name: "slug", label: "نشانی محصول", required: true}] : []),
+  { name: "variant_group", label: "شناسه گروه تنوع" }, { name: "variant_color", label: "رنگ" }, { name: "variant_size", label: "اندازه" },
   { name: "sku", label: "شناسه کالا", required: true }, { name: "short_description", label: "توضیح کوتاه", required: true },
   { name: "description", label: "توضیحات", type: "textarea", required: true }, { name: "price", label: "قیمت", required: true }, { name: "discount_price", label: "قیمت تخفیف" },
   { name: "category", label: "دسته", type: "select", options, required: true }, { name: "main_image", label: "تصویر اصلی", type: "file" },
@@ -132,6 +133,7 @@ async function Orders({ query }: { query: Query }) {
     };
     const transition = transitions[String(order.status)];
     return <Panel title={"سفارش " + order.order_number}><DataTable rows={[order]} columns={[...orderColumns,["user_id","کاربر"]]}/>
+      {Boolean(order.notes) && <p>توضیحات سفارش {String(order.notes)}</p>}
       <h3>اقلام</h3><DataTable rows={order.items} columns={[["product_title","محصول"],["quantity","تعداد"],["line_total","جمع"]]}/>
       {transition && <MutationForm id={id} operation="staffOrderStatus" returnTo={"/admin/orders?id=" + id} label={transition[1]} fields={[
         { name: "expected_status", label: "", type: "hidden", value: String(order.status) },

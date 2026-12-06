@@ -18,6 +18,9 @@ class Product(models.Model):
     price = models.DecimalField(max_digits=16, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
     discount_price = models.DecimalField(max_digits=16, decimal_places=2, blank=True, null=True,
                                          validators=[MinValueValidator(Decimal('0'))])
+    variant_group = models.CharField(max_length=200, blank=True)
+    variant_color = models.CharField(max_length=100, blank=True)
+    variant_size = models.CharField(max_length=100, blank=True)
     stock = models.PositiveIntegerField(default=0)
     sku = models.CharField(max_length=64, unique=True)
     category = models.ForeignKey('categories.Category', on_delete=models.PROTECT, related_name='products')

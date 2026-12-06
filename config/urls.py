@@ -15,6 +15,7 @@ from categories.admin_api import AdminCategories
 from categories.api import CategoryChildren, CategoryDetail, CategoryList
 from favorites.api import FavoriteDetail, FavoriteLookup, Favorites
 from products.admin_api import AdminImages, AdminProductHistory, AdminProducts
+from products.torob import TorobProducts
 from products.api import BestDiscounts, BestSellers, MostFavorited, MostViewed, ProductDetail, ProductList
 from recommendations.api import FromFavorites, Popular, Recommended, Related, Similar, SuggestedCategories
 from reviews.api import AdminReply, AdminReview, AdminReviews, OwnerReview, ProductReviews
@@ -34,6 +35,7 @@ admin_router.register('audit-logs', AdminAuditLog)
 admin_router.register('ranking-weights', AdminRankingWeights)
 
 api = [
+    path("integrations/torob/v3/products/", TorobProducts.as_view(), name="torob-products"),
     path("seo/site/", SiteSEO.as_view(), name="seo-site"),
     path("admin/seo-audit/", AdminSEOAudit.as_view(), name="seo-audit"),
     path('store/contact/', Contact.as_view()),

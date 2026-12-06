@@ -10,11 +10,11 @@ from .inventory import InventoryConflict, cancel_order
 from .models import Address, CartItem, Order
 from .selectors import cart_items, owned_addresses, owned_orders
 from .serializers import (
-    AddressSerializer, CartItemSerializer, CartItemWriteSerializer, CartQuantitySerializer, CartSummarySerializer,
+    AddressSerializer, CartAdditionSerializer, CartItemSerializer, CartItemWriteSerializer, CartQuantitySerializer, CartSummarySerializer,
     CheckoutSerializer, CommerceErrorSerializer, OrderSerializer,
 )
 from .services import (
-    cart_summary, create_address, delete_address, edit_address, remove_cart_item, update_cart_quantity,
+    add_cart_quantity, cart_summary, create_address, delete_address, edit_address, remove_cart_item, update_cart_quantity,
     upsert_cart_item, merge_guest_cart_item,
 )
 
@@ -69,8 +69,9 @@ class CartPagination(Pagination):
         result = super().get_paginated_response_schema(schema)
         result['properties']['summary'] = {
             'type': 'object',
-            'required': ['available_item_count', 'subtotal', 'currency'],
+            'required': ['available_item_count', 'quantity', 'subtotal', 'currency'],
             'properties': {
+                'quantity': {'type': 'integer'},
                 'available_item_count': {'type': 'integer'},
                 'subtotal': {'type': 'string', 'format': 'decimal'},
                 'currency': {'type': 'string'},
@@ -107,6 +108,17 @@ class CartItems(PrivateCommerceAPI, generics.GenericAPIView):
         data.is_valid(raise_exception=True)
         item, created = upsert_cart_item(request.user, **data.validated_data)
         return Response(self.get_serializer(item).data, status=201 if created else 200)
+
+
+class AddCartQuantity(PrivateCommerceAPI, generics.GenericAPIView):
+    serializer_class = CartAdditionSerializer
+
+    @extend_schema(responses={204: None, 400: CommerceErrorSerializer, 409: CommerceErrorSerializer})
+    def post(self, request):
+        data = self.get_serializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        add_cart_quantity(request.user, **data.validated_data)
+        return Response(status=204)
 
 
 class CartMergeItem(PrivateCommerceAPI, generics.GenericAPIView):

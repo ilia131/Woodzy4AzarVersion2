@@ -1,8 +1,9 @@
 import Link from "next/link";
 import Image from "next/image";
+import { CartLink } from "@/features/cart/guest-cart";
 import { AccountMenu } from "@/features/auth/customer-auth";
 import { HeaderSearch } from "@/features/search/header-search";
-import { Heart, Instagram, Leaf, Menu, PackageCheck, Search, ShieldCheck, ShoppingBag } from "lucide-react";
+import { Heart, Instagram, Leaf, Menu, PackageCheck, Search, ShieldCheck } from "lucide-react";
 import { demo } from "@/lib/catalog";
 
 const navigation = [
@@ -26,11 +27,11 @@ export function Header() {
     <div className="container header-main">
       <Brand/>
       <HeaderSearch/>
-      <div className="header-tools"><AccountMenu/><Link href="/favorites" className="icon-button" aria-label="علاقه‌مندی‌ها"><Heart size={20}/></Link><Link href="/checkout/cart" className="icon-button" aria-label="سبد خرید"><ShoppingBag size={20}/></Link></div>
+      <div className="header-tools"><AccountMenu/><Link href="/favorites" className="icon-button" aria-label="علاقه‌مندی‌ها"><Heart size={20}/></Link><CartLink/></div>
     </div>
     <nav className="header-nav" aria-label="منوی اصلی"><div className="container nav-inner">
       {navigation.map(([name, href]) => <Link key={href} href={href} prefetch={href === "/about" ? false : undefined}>{name}</Link>)}
-    </div><details className="mobile-nav"><summary><Menu size={18}/> منو</summary><div>{navigation.map(([name, href]) => <Link key={href} href={href} prefetch={href === "/about" ? false : undefined}>{name}</Link>)}</div></details></nav>
+    </div><details className="mobile-nav"><summary><Menu size={18}/> منو</summary><div>{navigation.map(([name, href]) => <Link key={href} href={href} prefetch={href === "/about" ? false : undefined}>{name}</Link>)}<AccountMenu mobile/></div></details></nav>
   </header>;
 }
 export function Footer() {

@@ -3,6 +3,7 @@ import { authApi } from "./api";
 import { baseApi } from "@/infrastructure/api/base-api";
 import { holdCredentials, takeCredentials } from "@/infrastructure/api/credentials";
 import type { User } from "@/app/session-actions";
+import type { FormResult } from "@/features/form-validation";
 import type { RootState } from "@/state/store";
 
 type Thunk<T> = ThunkAction<Promise<T>, RootState, unknown, UnknownAction>;
@@ -68,33 +69,33 @@ export const refreshSession = (source: "manual" | "mount" | "visibility" = "manu
 };
 export const initializeAuth = () => refreshSession("mount");
 
-export const loginUser = (phone: string, password: string): Thunk<boolean> => async (dispatch, getState) => {
-  if (getState().auth.isLoading) return false;
+export const loginUser = (phone: string, password: string): Thunk<FormResult> => async (dispatch, getState) => {
+  if (getState().auth.isLoading) return {};
   dispatch(auth.actions.loading());
   const key = holdCredentials({ phone, password });
   try {
     const result = await withSessionLock(() => dispatch(authApi.endpoints.login.initiate(key, { track: false })).unwrap());
     if (result.user) dispatch(baseApi.util.resetApiState());
-    dispatch(auth.actions.finish({ user: result.user ?? null, error: result.error, checkedAt: Date.now() }));
-    return !!result.user;
+    dispatch(auth.actions.finish({ user: result.user ?? null, checkedAt: Date.now() }));
+    return { fields: result.fields, error: result.error };
   } catch {
-    dispatch(auth.actions.finish({ user: null, error: "ورود موقتاً در دسترس نیست." }));
-    return false;
+    dispatch(auth.actions.finish({ user: null }));
+    return { error: "ورود موقتاً در دسترس نیست." };
   } finally { takeCredentials(key); }
 };
 
-export const registerUser = (form: FormData): Thunk<boolean> => async (dispatch, getState) => {
-  if (getState().auth.isLoading) return false;
+export const registerUser = (form: FormData): Thunk<FormResult & { registered?: boolean }> => async (dispatch, getState) => {
+  if (getState().auth.isLoading) return {};
   dispatch(auth.actions.loading());
   const key = holdCredentials(form);
   try {
-    const result = await dispatch(authApi.endpoints.register.initiate(key, { track: false })).unwrap();
-    dispatch(auth.actions.finish({ user: null, error: result.error }));
-    return !!result.registered;
+    return await dispatch(authApi.endpoints.register.initiate(key, { track: false })).unwrap();
   } catch {
-    dispatch(auth.actions.finish({ user: null, error: "ثبت‌نام موقتاً در دسترس نیست." }));
-    return false;
-  } finally { takeCredentials(key); }
+    return { error: "ثبت‌نام موقتاً در دسترس نیست." };
+  } finally {
+    takeCredentials(key);
+    dispatch(auth.actions.finish({ user: null }));
+  }
 };
 
 export const logoutUser = (): Thunk<boolean> => async (dispatch, getState) => {

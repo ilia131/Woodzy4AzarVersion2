@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ValidatedForm } from "@/components/validated-form";
+import type { Field } from "@/features/operations";
 import { UserRound } from "lucide-react";
 import { safeDestination } from "@/lib/redirect-path";
 import { useAppDispatch, useAppSelector } from "@/state/provider";
@@ -40,17 +42,21 @@ export function LogoutButton({ admin = false }: { admin?: boolean }) {
   }}>خروج از حساب</button>;
 }
 
-export function AccountMenu() {
-  const ready = useAppSelector(selectAuthInitialized);
+function AccountLinks() {
   const user = useAppSelector(selectCurrentUser);
-  if (!ready) return <span className="icon-button" aria-label="بررسی حساب"><UserRound size={20}/></span>;
-  if (!user) return <Link href="/login" className="icon-button" aria-label="ورود به حساب"><UserRound size={20}/></Link>;
-  return <details className="account-menu"><summary aria-label="حساب کاربری"><UserRound size={20}/></summary>
-    <nav aria-label="منوی حساب">
-      <strong>{user.first_name || "حساب من"}</strong><Link href="/account/dashboard">داشبورد</Link>
-      <Link href="/account/orders">سفارش‌ها</Link><Link href="/addresses">آدرس‌ها</Link>
-      <Link href="/favorites">علاقه‌مندی‌ها</Link><LogoutButton/>
-    </nav>
+  return user ? <>
+    <strong>{user.first_name || "حساب من"}</strong><Link href="/account/dashboard">داشبورد</Link>
+    <Link href="/account/orders">سفارش‌ها</Link><Link href="/addresses">آدرس‌ها</Link>
+    <Link href="/favorites">علاقه‌مندی‌ها</Link><LogoutButton/>
+  </> : <><Link href="/login">ورود</Link><Link href="/register">ثبت‌نام</Link></>;
+}
+
+export function AccountMenu({ mobile = false }: { mobile?: boolean }) {
+  const ready = useAppSelector(selectAuthInitialized);
+  if (!ready) return mobile ? null : <span className="icon-button" aria-label="بررسی حساب"><UserRound size={20}/></span>;
+  if (mobile) return <div className="mobile-account"><AccountLinks/></div>;
+  return <details className="account-menu"><summary className="icon-button" aria-label="حساب کاربری"><UserRound size={20}/></summary>
+    <nav aria-label="منوی حساب"><AccountLinks/></nav>
   </details>;
 }
 
@@ -60,27 +66,23 @@ export function CredentialsForm({ mode, next, admin = false }: { mode: "login" |
   const dispatch = useAppDispatch();
   const router = useRouter();
   const [show, setShow] = useState(false);
-  const busy = useAppSelector(state => state.auth.isLoading);
-  const error = useAppSelector(state => state.auth.error);
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    if (registration) {
-      if (await dispatch(registerUser(form))) router.replace("/login?registered=1&next=" + encodeURIComponent(destination));
-    } else {
-      await dispatch(loginUser(String(form.get("phone") ?? ""), String(form.get("password") ?? "")));
-    }
-  }
-  return <form className="workspace-form" onSubmit={submit}>
-    {error && <p role="alert">{error}</p>}
-    <label>شماره موبایل<input name="phone" type="tel" autoComplete="username" maxLength={32} required/></label>
-    {registration && <><label>نام<input name="first_name" autoComplete="given-name"/></label><label>نام خانوادگی<input name="last_name" autoComplete="family-name"/></label>
-      <label>ایمیل<input name="email" type="email" autoComplete="email"/></label></>}
-    <label>گذرواژه<input name="password" type={show ? "text" : "password"} autoComplete={registration ? "new-password" : "current-password"} required maxLength={128}/></label>
-    {registration && <label>تکرار گذرواژه<input name="confirmation" type={show ? "text" : "password"} autoComplete="new-password" required maxLength={128}/></label>}
+  const passwordType = show ? undefined : "password";
+  const fields: Field[] = [{ name: "phone", label: "شماره موبایل", type: "tel", autoComplete: "username", required: true }];
+  if (registration) fields.push(
+    { name: "first_name", label: "نام", autoComplete: "given-name" },
+    { name: "last_name", label: "نام خانوادگی", autoComplete: "family-name" },
+    { name: "email", label: "ایمیل", type: "email", autoComplete: "email" },
+  );
+  fields.push({ name: "password", label: "گذرواژه", type: passwordType, autoComplete: registration ? "new-password" : "current-password", required: true });
+  if (registration) fields.push({ name: "confirmation", label: "تکرار گذرواژه", type: passwordType, autoComplete: "new-password", required: true });
+  return <ValidatedForm fields={fields} registration={registration} label={registration ? "ساخت حساب" : "ورود"} submit={async form => {
+    if (!registration) return dispatch(loginUser(String(form.get("phone") ?? ""), String(form.get("password") ?? "")));
+    const result = await dispatch(registerUser(form));
+    if (result.registered) router.replace("/login?registered=1&next=" + encodeURIComponent(destination));
+    return result;
+  }}>
     <button className="chips-button" type="button" onClick={() => setShow(!show)} aria-pressed={show}>{show ? "پنهان کردن گذرواژه" : "نمایش گذرواژه"}</button>
-    <button className="button" disabled={busy}>{busy ? "در حال ارسال…" : registration ? "ساخت حساب" : "ورود"}</button>
-  </form>;
+  </ValidatedForm>;
 }
 
 export function RenewSessionButton() {

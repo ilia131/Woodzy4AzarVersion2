@@ -71,6 +71,8 @@ class Order(models.Model):
     order_number = models.CharField(max_length=32, unique=True, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='orders')
     shipping_address = models.ForeignKey(Address, null=True, on_delete=models.SET_NULL, related_name='orders')
+    checkout_key = models.UUIDField(null=True, blank=True, editable=False)
+    notes = models.CharField(max_length=500, blank=True)
     shipping_address_snapshot = models.JSONField()
     status = models.CharField(max_length=24, choices=Status, default=Status.PENDING_PAYMENT)
     currency = models.CharField(max_length=3)
@@ -91,6 +93,7 @@ class Order(models.Model):
                                    models.F('shipping_amount')),
                 name='order_valid_amounts',
             ),
+            models.UniqueConstraint(fields=('user', 'checkout_key'), name='order_user_checkout_key'),
         ]
 
 
@@ -183,3 +186,14 @@ class InventoryMovement(models.Model):
             models.UniqueConstraint(fields=['reservation'], condition=models.Q(kind='reserve'),
                                     name='one_reserve_inventory_movement'),
         ]
+
+
+class CartAddition(models.Model):
+    """Persist successful incremental adds so retries cannot apply them twice."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    key = models.UUIDField()
+    product_id = models.PositiveBigIntegerField()
+    quantity = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('user', 'key'), name='cart_addition_user_key')]

@@ -1,4 +1,5 @@
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.crypto import constant_time_compare
 from drf_spectacular.utils import extend_schema
@@ -37,7 +38,10 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         attrs['phone'] = normalize_phone(attrs['phone'])
-        validate_password(attrs['password'], User(**{key: value for key, value in attrs.items() if key != 'password'}))
+        try:
+            validate_password(attrs['password'], User(**{key: value for key, value in attrs.items() if key != 'password'}))
+        except ValidationError as error:
+            raise serializers.ValidationError({'password': error.messages}) from error
         return attrs
 
     def create(self, validated_data):
@@ -51,6 +55,9 @@ class Register(generics.CreateAPIView):
 
 
 class SessionLoginSerializer(TokenObtainPairSerializer):
+    def validate_phone(self, value):
+        return normalize_phone(value)
+
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)

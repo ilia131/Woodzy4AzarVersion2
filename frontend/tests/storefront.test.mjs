@@ -52,6 +52,7 @@ for (const route of paths) {
       assert.equal(response?.status(), 200);
       assert.equal(await page.locator("html").getAttribute("lang"), "fa");
       assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+      if (live && route === "/account/auth") await page.waitForURL("**/account/dashboard");
       await page.locator("main h1").waitFor();
       assert.equal(await page.locator("main h1").count(), 1);
       assert.ok(!(await page.locator("main").textContent()).includes("دریافت اطلاعات ممکن نبود"));
@@ -237,7 +238,9 @@ test("Django registration, address CRUD and review moderation", { skip: !live },
     const edit = customer.locator("details").filter({ hasText: "آدرس آزمایش · خیابان آزمایش" });
     await edit.getByLabel("نشانی", { exact: true }).fill("کوچه آزمایش");
     await edit.getByRole("button", { name: "ذخیره آدرس" }).click();
-    await customer.getByText("آدرس آزمایش · کوچه آزمایش").click();
+    const edited = customer.locator("details").filter({ hasText: "آدرس آزمایش · کوچه آزمایش" });
+    await edited.locator("summary").waitFor();
+    if (!await edited.evaluate(element => element.open)) await edited.locator("summary").click();
     await customer.getByRole("button", { name: "حذف آدرس", exact: true }).click();
     await customer.getByText("آدرس آزمایش · کوچه آزمایش").waitFor({ state: "detached" });
 
@@ -325,7 +328,7 @@ test("Guest cart survives reload and login resumes protected checkout", { skip: 
   try {
     await page.goto(base + product);
     await page.getByRole("button", { name: "افزودن به سبد خرید" }).click();
-    await page.getByRole("link", { name: "سبد خرید", exact: true }).click();
+    await page.getByRole("link", { name: /^سبد خرید/ }).click();
     await page.getByRole("heading", { name: "کالاهای سبد مهمان" }).waitFor();
     await page.getByLabel("تعداد", { exact: true }).fill("3");
     await page.reload();
@@ -335,7 +338,7 @@ test("Guest cart survives reload and login resumes protected checkout", { skip: 
     await page.getByText("سبد خرید خالی است.").waitFor();
     await page.goto(base + product);
     await page.getByRole("button", { name: "افزودن به سبد خرید" }).click();
-    await page.getByRole("link", { name: "سبد خرید", exact: true }).click();
+    await page.getByRole("link", { name: /^سبد خرید/ }).click();
     await page.getByRole("link", { name: "ادامه خرید" }).click();
     await page.waitForURL("**/login?next=/checkout");
     await page.getByText("برای ادامه خرید و ثبت سفارش، ابتدا وارد حساب کاربری خود شوید.").waitFor();
@@ -413,4 +416,45 @@ test("Dashboard is lazy, private and reuses its RTK Query cache across navigatio
     await guest.close();
     await staff.close();
   }
+});
+
+test("guest cart survives refresh and transfers to the verified account", {
+  skip: !live || !process.env.WOODZY_TEST_CUSTOMER_PHONE,
+}, async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const badge = page.locator(".cart-count");
+  try {
+    await page.goto(base + product);
+    const add = page.getByRole("button", { name: "افزودن به سبد خرید" });
+    await add.dblclick();
+    await badge.filter({ hasText: /^۱$/ }).waitFor();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("woodzy-guest-cart-v1"))?.[0]?.quantity === 1);
+    await page.reload();
+    await badge.filter({ hasText: /^۱$/ }).waitFor();
+    await add.click();
+    await badge.filter({ hasText: /^۲$/ }).waitFor();
+    await page.getByRole("link", { name: /^سبد خرید/ }).click();
+    await page.getByRole("button", { name: "کاهش تعداد" }).click();
+    await badge.filter({ hasText: /^۱$/ }).waitFor();
+    await page.getByRole("link", { name: "ادامه خرید" }).click();
+    const phone = page.getByLabel("شماره موبایل", { exact: true });
+    await phone.fill("123");
+    await phone.blur();
+    await page.locator("label").filter({ has: phone }).getByRole("alert").waitFor();
+    await fillLogin(page, process.env.WOODZY_TEST_CUSTOMER_PHONE, process.env.WOODZY_TEST_CUSTOMER_PASSWORD);
+    await page.getByRole("button", { name: "انتقال کالاها و ادامه" }).click();
+    await page.getByRole("button", { name: "ذخیره آدرس" }).waitFor();
+    assert.equal(await page.locator("header a[href='/login'], header a[href='/register']").count(), 0);
+    const postal = page.getByLabel("کد پستی", { exact: true });
+    await postal.fill("۱۲۳");
+    await postal.blur();
+    await page.locator("label").filter({ has: postal }).getByRole("alert").waitFor();
+    await postal.fill("۱۲۳۴۵۶۷۸۹۰");
+    assert.equal(await page.locator("label").filter({ has: postal }).getByRole("alert").count(), 0);
+    await page.goto(base + "/checkout/cart");
+    await badge.filter({ hasText: /^۱$/ }).waitFor();
+    await page.getByRole("button", { name: "حذف کالا" }).click();
+    await page.getByText("سبد خرید خالی است.", { exact: true }).waitFor();
+    await badge.waitFor({ state: "hidden" });
+  } finally { await page.close(); }
 });

@@ -28,7 +28,7 @@ function Bootstrap({ admin }: { admin: boolean }) {
     if (admin) return;
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(cartKey) ?? "[]");
-      dispatch(restore(savedGuestLines(saved)));
+      dispatch(restore(savedGuestLines(saved).map(line => ({ ...line, key: line.key ?? crypto.randomUUID() }))));
     } catch { dispatch(restore([])); }
   }, [admin, dispatch]);
   useEffect(() => {

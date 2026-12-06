@@ -1,4 +1,4 @@
-import { CheckoutButton } from "@/features/cart/guest-cart";
+import { CartLineControls, CheckoutButton } from "@/features/cart/guest-cart";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { authorized, list, type Row } from "@/lib/private-api";
@@ -6,7 +6,7 @@ import { first, toman } from "@/lib/catalog";
 import type { Query } from "@/lib/types";
 import { DataTable, MutationForm, Panel, ServiceIssue, value } from "@/components/workspace";
 import { LinkButton } from "@/components/storefront";
-import { paymentColumns, readPage } from "./customer";
+import { addressFields, paymentColumns, readPage } from "./customer";
 
 export const checkoutNav = [["cart","سبد خرید"],["details","ثبت سفارش"],["payment","انتخاب پرداخت"],["result","نتیجه پرداخت"]] as const;
 const cartColumns: [string, string][] = [["product_title","محصول"],["quantity","تعداد"],["availability","وضعیت"],["line_total","جمع"]];
@@ -14,19 +14,24 @@ const cartColumns: [string, string][] = [["product_title","محصول"],["quanti
 async function Cart({query}: {query: Query}) {
   const page = readPage(query);
   const cart = await authorized("cart/?page=" + page);
-  return <Panel title="اقلام سبد خرید"><DataTable rows={cart.results} columns={cartColumns} actions={row => <div className="stack">
-    <MutationForm operation="changeCart" id={String(row.id)} returnTo={"/checkout/cart?page=" + page} label="به‌روزرسانی" fields={[{ name: "quantity", label: "تعداد", type: "number", value: Number(row.quantity), min: 1, required: true }]}/>
-    <MutationForm operation="removeCart" id={String(row.id)} returnTo="/checkout/cart" label="حذف کالا"/>
-  </div>}/>
+  if (!cart.count) return <p className="empty">سبد خرید خالی است.</p>;
+  return <Panel title="اقلام سبد خرید"><DataTable rows={cart.results} columns={cartColumns} actions={row => <CartLineControls id={Number(row.id)} quantity={Number(row.quantity)} available={row.availability === "available"}/> }/>
   {(cart.previous || cart.next) && <nav className="pagination" aria-label="صفحه‌بندی">{cart.previous && <Link href={"?page=" + (page - 1)}>صفحه قبل</Link>}{cart.next && <Link href={"?page=" + (page + 1)}>صفحه بعد</Link>}</nav>}
   <p>جمع کالاهای قابل خرید {toman(String(cart.summary.subtotal))}</p>{cart.summary.available_item_count > 0 && <CheckoutButton/>}</Panel>;
 }
 async function CheckoutDetails() {
   const [cart, addresses] = await Promise.all([authorized("cart/"), list("addresses/")]);
   return <Panel title="تأیید اطلاعات سفارش"><DataTable rows={cart.results} columns={cartColumns}/><p>جمع فعلی {toman(String(cart.summary.subtotal))}</p>
-    {!addresses.rows.length ? <LinkButton href="/account/profile">ثبت آدرس</LinkButton> : cart.summary.available_item_count > 0 ?
-      <MutationForm operation="order" returnTo="/checkout/details" label="ثبت سفارش" fields={[{ name: "address_id", label: "آدرس تحویل", type: "select", value: String(addresses.rows.find(row => row.is_default)?.id ?? ""), options: addresses.rows.map(row => [String(row.id), String(row.address_line)]), required: true }]}/>
-      : <p>سبد شما کالای قابل سفارش ندارد.</p>}
+    {cart.summary.available_item_count > 0 ? <>
+      {addresses.rows.length > 0 && <MutationForm operation="order" returnTo="/checkout/details" label="ثبت سفارش" fields={[
+        { name: "address_id", label: "آدرس تحویل", type: "select", value: String(addresses.rows.find(row => row.is_default)?.id ?? ""), options: addresses.rows.map(row => [String(row.id), String(row.recipient_name) + " · " + String(row.address_line)]), required: true },
+        { name: "checkout_key", label: "", type: "hidden", value: randomUUID() },
+        { name: "notes", label: "توضیحات سفارش (اختیاری)", type: "textarea" },
+      ]}/>}
+      <details open={!addresses.rows.length}><summary>ثبت آدرس تحویل جدید</summary>
+        <MutationForm operation="addAddress" returnTo="/checkout/details" label="ذخیره آدرس" fields={addressFields({}, true)}/>
+      </details>
+    </> : <p>سبد شما کالای قابل سفارش ندارد.</p>}
   </Panel>;
 }
 const mockCheckout = process.env.WOODZY_TEST_PAYMENTS === "1";

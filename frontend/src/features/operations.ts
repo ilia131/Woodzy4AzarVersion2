@@ -1,9 +1,9 @@
 import type { Row } from "@/lib/private-api";
-export type Field = { name: string; label: string; type?: "number" | "email" | "tel" | "password" | "textarea" | "checkbox" | "file" | "select" | "hidden"; required?: boolean; options?: [string, string][]; min?: number; value?: string | number | boolean };
+export type Field = { name: string; label: string; type?: "number" | "email" | "tel" | "password" | "textarea" | "checkbox" | "file" | "select" | "hidden"; required?: boolean; autoComplete?: string; options?: [string, string][]; min?: number; value?: string | number | boolean };
 type Operation = { method: "POST" | "PATCH" | "DELETE"; path: (id: string) => string; fields: string[]; integers?: string[]; booleans?: string[]; nullables?: string[]; uuid?: string; multipart?: boolean; result?: (row: Row) => string };
 
 const address = ["label", "recipient_name", "recipient_phone", "province", "city", "address_line", "postal_code", "is_default"];
-const product = ["title", "slug", "short_description", "description", "price", "discount_price", "sku", "category", "is_active", "is_featured", "main_image"];
+const product = ["title", "slug", "short_description", "description", "price", "discount_price", "variant_group", "variant_color", "variant_size", "sku", "category", "is_active", "is_featured", "main_image"];
 const category = ["name", "slug", "description", "parent", "is_active", "image"];
 const seoRobots = ["robots_index", "robots_follow"];
 const seo = ["meta_title", "meta_description", "meta_keywords", "focus_keyword", "secondary_keywords",
@@ -18,7 +18,7 @@ export const operations = {
   removeAddress: { method: "DELETE", path: id => "addresses/" + id + "/", fields: [] },
   changeCart: { method: "PATCH", path: id => "cart/items/" + id + "/", fields: ["quantity"], integers: ["quantity"] },
   removeCart: { method: "DELETE", path: id => "cart/items/" + id + "/", fields: [] },
-  order: { method: "POST", path: () => "orders/", fields: ["address_id"], integers: ["address_id"], result: afterOrder },
+  order: { method: "POST", path: () => "orders/", fields: ["address_id", "checkout_key", "notes"], integers: ["address_id"], result: afterOrder },
   staffOrderStatus: { method: "PATCH", path: id => "admin/orders/" + id + "/status/", fields: ["expected_status", "status"] },
   cancelOrder: { method: "POST", path: id => "orders/" + id + "/cancel/", fields: [] },
   payment: { method: "POST", path: () => "payments/initiate/", fields: ["order_id", "provider", "idempotency_key"], integers: ["order_id"], result: afterPayment },

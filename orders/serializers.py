@@ -21,13 +21,16 @@ class AddressSerializer(serializers.ModelSerializer):
         read_only_fields = ('created_at', 'updated_at')
 
     def validate_recipient_phone(self, value):
-        return normalize_phone(value)
+        phone = normalize_phone(value)
+        if not phone.startswith('+98'):
+            raise serializers.ValidationError('شماره موبایل ایران را وارد کنید.')
+        return phone
 
     def validate_postal_code(self, value):
         digits = ''.join(str(unicodedata.decimal(char)) if char.isdecimal() else char for char in value)
         digits = re.sub(r'[\s-]', '', digits)
         if not re.fullmatch(r'[0-9]{10}', digits):
-            raise serializers.ValidationError('Enter a 10-digit Iranian postal code.')
+            raise serializers.ValidationError('کد پستی باید ۱۰ رقم باشد.')
         return digits
 
 
@@ -37,6 +40,10 @@ class CartQuantitySerializer(serializers.Serializer):
 
 class CartItemWriteSerializer(CartQuantitySerializer):
     product_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+
+
+class CartAdditionSerializer(CartItemWriteSerializer):
+    key = serializers.UUIDField()
 
 
 class CartItemSerializer(serializers.ModelSerializer):
@@ -58,6 +65,7 @@ class CartItemSerializer(serializers.ModelSerializer):
 
 
 class CartSummarySerializer(serializers.Serializer):
+    quantity = serializers.IntegerField()
     available_item_count = serializers.IntegerField()
     subtotal = serializers.DecimalField(max_digits=32, decimal_places=2)
     currency = serializers.CharField()
@@ -70,10 +78,13 @@ class CommerceErrorSerializer(serializers.Serializer):
 class CheckoutSerializer(serializers.Serializer):
     address_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
 
+    checkout_key = serializers.UUIDField(required=False)
+    notes = serializers.CharField(max_length=500, required=False, allow_blank=True)
+
     def to_internal_value(self, data):
 
-        if isinstance(data, Mapping) and set(data) - {'address_id'}:
-            raise serializers.ValidationError({'non_field_errors': ['Only address_id may be supplied.']})
+        if isinstance(data, Mapping) and set(data) - {'address_id', 'checkout_key', 'notes'}:
+            raise serializers.ValidationError({'non_field_errors': ['Unexpected checkout fields.']})
         return super().to_internal_value(data)
 
 
@@ -102,6 +113,6 @@ class OrderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Order
-        fields = ('id', 'order_number', 'shipping_address', 'shipping_address_snapshot', 'status', 'currency',
+        fields = ('id', 'order_number', 'shipping_address', 'shipping_address_snapshot', 'notes', 'status', 'currency',
                   'subtotal', 'discount_amount', 'shipping_amount', 'total_amount', 'items', 'created_at', 'updated_at')
         read_only_fields = fields
