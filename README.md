@@ -345,3 +345,20 @@ See [frontend/README.md](frontend/README.md) for local setup and connection to t
 See [the production readiness report](docs/WOODZYHOME_PRODUCTION_READINESS.md) for the 27 views, captured layouts and deployment checks. Recovery and newsletter confirmation require a configured SMTP relay and a Celery worker. Set the SMTP variables from `.env.example` before enabling `TRANSACTIONAL_EMAIL_ENABLED`, and verify delivery with the intended sender domain in a controlled environment. Run migrations with the Migration role and provision groups with `manage.py provision_roles`. The contact inbox is available in Django Admin to staff with the contact-message view permission.
 
 The [final API audit](docs/WOODZYHOME_FINAL_API_AUDIT.md) records the 20 follow-up decisions, production API and media configuration, and release validation. Set the server-only `DJANGO_API_URL` in the [Next.js runtime](frontend/README.md) before serving the connected storefront. The backend Compose stack and the Next.js runtime deploy separately.
+
+## Torob product catalog
+
+The Django backend serves TorobAPI v3 at `POST /torob_api/v3/products`.
+After deploying the backend, register its full public HTTPS URL for the product
+API in the Torob seller panel. Set `SITE_URL` to the public storefront origin
+and use an API hostname included in `DJANGO_ALLOWED_HOSTS`. Keep that host
+when forwarding requests to Django. Set `SEO_MEDIA_URL` to the public media
+base URL (including its `/media` path) if images are served separately.
+
+The endpoint verifies Torob's signed JWT using its published Ed25519 key and
+checks its audience against the API host, including the port when present.
+Prices are returned as whole tomans using the existing `STORE_CURRENCY`
+setting. Products and categories must be publicly visible. Torob recommends
+original product images of at least 900 × 900 pixels.
+
+See [Torob's product API specification](https://github.com/torob/Torob-Sync/blob/main/product_api_v3.md).
