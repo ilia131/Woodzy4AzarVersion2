@@ -1,82 +1,138 @@
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from categories.models import Category
-from .models import Product
+
+from .models import Product, ProductImage
 
 
-@override_settings(TOROB_PRODUCT_API_HOST='api.example.test', ALLOWED_HOSTS=['api.example.test', 'testserver'],
-                   SITE_URL='https://shop.example.test', TOROB_PRODUCT_MEDIA_ORIGIN='https://media.example.test',
-                   CURRENCY='IRR')
-class TorobProductsTests(TestCase):
+@override_settings(
+    ALLOWED_HOSTS=['api.woodzy.example'],
+    SITE_URL='https://woodzy.example',
+    SEO_MEDIA_URL='https://api.woodzy.example/media',
+    CURRENCY='IRR',
+    SECURE_SSL_REDIRECT=False,
+)
+class TorobCatalogTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.category = Category.objects.create(name='نشیمن', slug='living')
+        category = Category.objects.create(name='میز', slug='tables')
+        hidden = Category.objects.create(name='Hidden', slug='hidden', is_active=False)
+        child = Category.objects.create(name='Child', slug='child', parent=hidden)
         cls.product = Product.objects.create(
-            category=cls.category, title='میز آبی', slug='میز-آبی', sku='blue', short_description='چوبی',
-            price=20000, discount_price=15000, stock=2, main_image='products/blue.jpg',
-            variant_group='table', variant_color='آبی', variant_size='کوچک',
+            title='میز چوبی', slug='میز', sku='wood', category=category,
+            price=Decimal('100000'), discount_price=Decimal('80000'), stock=2,
+            main_image='products/wood.jpg',
+        )
+        ProductImage.objects.create(product=cls.product, image='products/detail.jpg')
+        cls.unavailable = Product.objects.create(
+            title='Sold out', slug='sold-out', sku='sold-out', category=category, price=10000,
         )
         cls.hidden = Product.objects.create(
-            category=cls.category, title='پنهان', slug='hidden', sku='hidden', price=20000, is_active=False,
+            title='Hidden product', slug='hidden-product', sku='hidden-product', category=child, price=10000,
+        )
+        cls.inactive = Product.objects.create(
+            title='Inactive', slug='inactive', sku='inactive', category=category, price=10000, is_active=False,
         )
 
     def setUp(self):
+        self.client = Client(enforce_csrf_checks=True)
         self.key = Ed25519PrivateKey.generate()
-        key = patch('products.torob.PUBLIC_KEY', self.key.public_key())
-        key.start()
-        self.addCleanup(key.stop)
+        key_patch = patch('products.torob.TOROB_PUBLIC_KEY', self.key.public_key())
+        key_patch.start()
+        self.addCleanup(key_patch.stop)
 
-    def post(self, body, *, version='1', token_claims=None, host='api.example.test', signing_key=None):
-        now = datetime.now(timezone.utc)
-        claims = {'aud': 'api.example.test', 'nbf': now - timedelta(seconds=10), 'exp': now + timedelta(seconds=60)}
-        claims.update(token_claims or {})
-        token = jwt.encode(claims, signing_key or self.key, algorithm='EdDSA', headers={'v': 1})
-        return self.client.post(reverse('torob-products'), body, content_type='application/json', HTTP_HOST=host,
-                                HTTP_X_TOROB_TOKEN=token, HTTP_X_TOROB_TOKEN_VERSION=version)
+    def token(self, **overrides):
+        now = timezone.now()
+        return jwt.encode({
+            'aud': 'api.woodzy.example', 'nbf': now - timedelta(minutes=1),
+            'exp': now + timedelta(minutes=1), **overrides,
+        }, self.key, algorithm='EdDSA')
 
-    def test_signature_audience_temporal_claims_and_version(self):
-        now = datetime.now(timezone.utc)
-        for kwargs in ({'version': '2'}, {'token_claims': {'aud': 'other.test'}},
-                       {'token_claims': {'exp': now - timedelta(seconds=2)}},
-                       {'token_claims': {'nbf': now + timedelta(seconds=15)}}, {'host': 'testserver'},
-                       {'signing_key': Ed25519PrivateKey.generate()}):
-            with self.subTest(kwargs=kwargs):
-                self.assertEqual(self.post({'page': 1, 'sort': 'date_added_desc'}, **kwargs).status_code, 401)
+    def request(self, payload, **headers):
+        return self.client.post(
+            reverse('torob-products'), payload, content_type='application/json', secure=True,
+            **{
+                'HTTP_HOST': 'api.woodzy.example',
+                'HTTP_X_TOROB_TOKEN': self.token(),
+                'HTTP_X_TOROB_TOKEN_VERSION': '1',
+                **headers,
+            },
+        )
 
-    def test_prices_images_variants_and_lookups(self):
-        response = self.post({'page': 1, 'sort': 'date_added_desc'})
+    def test_authentication_requires_torob_signature_claims_and_version(self):
+        now = timezone.now()
+        wrong_key = Ed25519PrivateKey.generate()
+        wrong_signature = jwt.encode(jwt.decode(self.token(), options={'verify_signature': False}),
+                                     wrong_key, algorithm='EdDSA')
+        for token in (
+            '', wrong_signature, self.token(aud='other.example'), self.token(aud=['api.woodzy.example']),
+            self.token(exp=now - timedelta(minutes=1)), self.token(nbf=now + timedelta(minutes=1)),
+        ):
+            self.assertEqual(self.request({'page': 1, 'sort': 'date_added_desc'},
+                                          HTTP_X_TOROB_TOKEN=token).status_code, 401)
+        self.assertEqual(self.request({'page': 1, 'sort': 'date_added_desc'},
+                                      HTTP_X_TOROB_TOKEN_VERSION='2').status_code, 401)
+
+    def test_lookup_returns_public_stock_prices_and_absolute_urls(self):
+        response = self.request({'page_uniques': [str(row.pk) for row in (
+            self.product, self.unavailable, self.hidden, self.inactive,
+        )] + ['99999999999999999999']})
         self.assertEqual(response.status_code, 200)
-        self.assertIn('no-store', response['Cache-Control'])
-        self.assertEqual(response.json()['api_version'], 'torob_api_v3')
-        product, = response.json()['products']
-        self.assertEqual((product['current_price'], product['old_price']), (1500, 2000))
-        self.assertEqual(product['product_group_id'], 'table')
-        self.assertEqual(product['spec'], {'color': 'آبی', 'size': 'کوچک'})
-        self.assertEqual(product['image_links'], ['https://media.example.test/media/products/blue.jpg'])
-        self.assertEqual(self.post({'page_urls': [product['page_url']]}).json()['products'], [product])
-        self.assertEqual(self.post({'page_uniques': [str(self.hidden.pk)]}).json()['products'], [])
-        self.product.stock = 0
-        self.product.save(update_fields=['stock', 'updated_at'])
-        updated, = self.post({'page_uniques': [str(self.product.pk)]}).json()['products']
-        self.assertFalse(updated['availability'])
-        self.assertEqual(updated['current_price'], 0)
-
-    def test_cursor_pagination_and_bad_bodies(self):
-        Product.objects.bulk_create([
-            Product(title=f'Product {i}', slug=f'product-{i}', category=self.category, price=20000, sku=f'sku-{i}')
-            for i in range(100)
+        result = response.json()
+        self.assertEqual(result['api_version'], 'torob_api_v3')
+        self.assertEqual(result['total'], 2)
+        product, unavailable = result['products']
+        self.assertEqual(product['current_price'], 8000)
+        self.assertEqual(product['old_price'], 10000)
+        self.assertTrue(product['availability'])
+        self.assertEqual(product['image_links'], [
+            'https://api.woodzy.example/media/products/wood.jpg',
+            'https://api.woodzy.example/media/products/detail.jpg',
         ])
-        first = self.post({'sort': 'product_id_desc'}).json()
-        self.assertEqual(len(first['products']), 100)
-        self.assertIsInstance(first['next_cursor'], str)
-        last = self.post({'sort': 'product_id_desc', 'cursor': first['next_cursor']}).json()
-        self.assertEqual([row['page_unique'] for row in last['products']], [str(self.product.pk)])
+        lookup = self.request({'page_urls': [product['page_url'] + '/', 'https://other.example/products/میز']})
+        self.assertEqual(lookup.json()['products'], [product])
+        self.assertFalse(unavailable['availability'])
+        self.assertEqual(unavailable['current_price'], 0)
+        self.assertEqual(self.request({'page_uniques': ['missing']}).json()['products'], [])
+
+    @override_settings(CURRENCY='IRT')
+    def test_toman_catalog_prices_are_not_converted(self):
+        result = self.request({'page_uniques': [str(self.product.pk)]}).json()
+        self.assertEqual(result['products'][0]['current_price'], 80000)
+
+    def test_page_and_cursor_pagination(self):
+        Product.objects.bulk_create([
+            Product(title=f'Product {i}', slug=f'row-{i}', sku=f'row-{i}', category=self.product.category, price=100)
+            for i in range(101)
+        ])
+        for sort in ('date_added_desc', 'date_updated_desc'):
+            first = self.request({'page': 1, 'sort': sort}).json()
+            last = self.request({'page': 2, 'sort': sort}).json()
+            self.assertEqual((first['total'], first['max_pages'], len(first['products'])), (103, 2, 100))
+            self.assertEqual((last['current_page'], len(last['products'])), (2, 3))
+        first = self.request({'sort': 'product_id_desc'}).json()
+        last = self.request({'sort': 'product_id_desc', 'cursor': first['next_cursor']}).json()
+        ids = [int(row['page_unique']) for batch in (first, last) for row in batch['products']]
+        self.assertEqual(len(ids), 103)
+        self.assertEqual(ids, sorted(set(ids), reverse=True))
         self.assertIsNone(last['next_cursor'])
-        for body in ({}, {'page': True, 'sort': 'date_added_desc'}, {'page_urls': []}, {'sort': 'product_id_desc', 'limit': 100}):
-            self.assertEqual(self.post(body).status_code, 400)
+
+    def test_invalid_request_returns_torob_error(self):
+        self.assertEqual(self.request({'page': 1}).json(), {'error': 'sort parameter is not provided'})
+        for data in (
+            {'sort': []}, {'page': True, 'sort': 'date_added_desc'},
+            {'sort': 'product_id_desc', 'page': 1}, {'page_urls': []},
+            {'page_uniques': [1]}, {'page_uniques': ['1'], 'page': 1},
+            {'sort': 'product_id_desc', 'cursor': ''}, '{',
+        ):
+            response = self.request(data)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('error', response.json())
