@@ -16,6 +16,7 @@ from categories.api import CategoryChildren, CategoryDetail, CategoryList
 from favorites.api import FavoriteDetail, FavoriteLookup, Favorites
 from products.admin_api import AdminImages, AdminProductHistory, AdminProducts
 from products.api import BestDiscounts, BestSellers, MostFavorited, MostViewed, ProductDetail, ProductList
+from products.torob import products as torob_products
 from recommendations.api import FromFavorites, Popular, Recommended, Related, Similar, SuggestedCategories
 from reviews.api import AdminReply, AdminReview, AdminReviews, OwnerReview, ProductReviews
 from seo.admin_api import AdminCategorySEO, AdminSEO, AdminSEOAudit
@@ -79,6 +80,7 @@ api = [
 ]
 
 urlpatterns = [
+    path('torob_api/v3/products', torob_products, name='torob-products'),
     path('api/v1/', include(api)),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger'),
