@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'django.contrib.postgres', 'rest_framework', 'rest_framework_simplejwt.token_blacklist',
     'corsheaders', 'django_filters', 'drf_spectacular',
     'core', 'accounts', 'categories', 'products', 'favorites', 'reviews', 'analytics',
+    'integrations.torob.apps.TorobIntegrationConfig',
     'recommendations', 'search', 'seo', 'dashboard', 'notifications', 'orders', 'payments',
 ]
 MIDDLEWARE = [
@@ -79,7 +80,7 @@ REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'core.api.Pagination', 'PAGE_SIZE': 20,
     'DEFAULT_THROTTLE_CLASSES': ['rest_framework.throttling.AnonRateThrottle', 'rest_framework.throttling.UserRateThrottle',
                                  'rest_framework.throttling.ScopedRateThrottle'],
-    'DEFAULT_THROTTLE_RATES': {'anon': '120/min', 'user': '300/min', 'auth': '10/min', 'search': '90/min', 'review': '10/hour', 'recovery': '5/min', 'recovery_confirm': '8/min', 'store_contact': '8/hour', 'newsletter': '8/hour', 'payments': '30/min', 'payment_callback': '120/min'},
+    'DEFAULT_THROTTLE_RATES': {'anon': '120/min', 'user': '300/min', 'auth': '10/min', 'search': '90/min', 'review': '10/hour', 'recovery': '5/min', 'recovery_confirm': '8/min', 'store_contact': '8/hour', 'newsletter': '8/hour', 'payments': '30/min', 'payment_callback': '120/min', 'torob_orders': '30/min'},
     'NUM_PROXIES': int(os.getenv('TRUSTED_PROXY_COUNT', '0')),
 }
 SIMPLE_JWT = {'ACCESS_TOKEN_LIFETIME': timedelta(minutes=10), 'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
@@ -96,6 +97,8 @@ CSRF_TRUSTED_ORIGINS = [value for value in os.getenv('CSRF_TRUSTED_ORIGINS', '')
 SITE_URL = os.getenv('SITE_URL', 'http://localhost:3000').rstrip('/')
 TOROB_PRODUCT_API_HOST = os.getenv('TOROB_PRODUCT_API_HOST', '')
 TOROB_PRODUCT_MEDIA_ORIGIN = os.getenv('TOROB_PRODUCT_MEDIA_ORIGIN', 'https://api.woodzyhome.ir').rstrip('/')
+TOROB_ATTRIBUTION_SECRET = os.getenv('TOROB_ATTRIBUTION_SECRET', '')
+TOROB_ORDER_TRACKING_ENABLED = os.getenv('TOROB_ORDER_TRACKING_ENABLED', '0') == '1'
 SEO_MEDIA_URL = os.getenv("SEO_MEDIA_URL", "").rstrip("/")
 CURRENCY = os.getenv('STORE_CURRENCY', 'IRR')
 TIME_ZONE = 'UTC'

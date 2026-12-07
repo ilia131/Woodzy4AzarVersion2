@@ -6,6 +6,7 @@ from rest_framework.response import Response
 
 from core.api import Pagination
 from .checkout import place_order
+from .torob_attribution import verify_attribution_token
 from .inventory import InventoryConflict, cancel_order
 from .models import Address, CartItem, Order
 from .selectors import cart_items, owned_addresses, owned_orders
@@ -168,7 +169,14 @@ class OrderList(PrivateCommerceAPI, generics.ListAPIView):
     def post(self, request):
         data = CheckoutSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        order = place_order(request.user, **data.validated_data)
+        attribution = verify_attribution_token(
+            request.headers.get('X-Woodzy-Torob-Attribution', '')
+        )
+        order = place_order(
+            request.user,
+            **data.validated_data,
+            torob_attribution=attribution,
+        )
         order = self.get_queryset().get(pk=order.pk)
         return Response(self.get_serializer(order).data, status=201)
 

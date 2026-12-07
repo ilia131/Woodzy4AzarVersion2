@@ -72,6 +72,16 @@ class Order(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='orders')
     shipping_address = models.ForeignKey(Address, null=True, on_delete=models.SET_NULL, related_name='orders')
     checkout_key = models.UUIDField(null=True, blank=True, editable=False)
+    torob_clid = models.CharField(
+        max_length=255,
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+    torob_clicked_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
     notes = models.CharField(max_length=500, blank=True)
     shipping_address_snapshot = models.JSONField()
     status = models.CharField(max_length=24, choices=Status, default=Status.PENDING_PAYMENT)

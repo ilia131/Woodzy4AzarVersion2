@@ -1,5 +1,6 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { markDashboardChanged } from "@/lib/dashboard-revision";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -44,7 +45,19 @@ async function submitMutation(op: OperationKey, id: string, returnTo: string, fo
         if (multipart) fileForm.set(field, raw);
       }
     }
-    const result = await authorized(operation.path(id), operation.method, operation.method === "DELETE" ? undefined : multipart ? fileForm : json);
+    const attributionToken = op === "order"
+      ? (await cookies()).get("woodzy_torob_attribution")?.value
+      : undefined;
+    const extraHeaders = attributionToken
+      ? { "X-Woodzy-Torob-Attribution": attributionToken }
+      : undefined;
+    const result = await authorized(
+      operation.path(id),
+      operation.method,
+      operation.method === "DELETE" ? undefined : multipart ? fileForm : json,
+      undefined,
+      extraHeaders,
+    );
     if (["profile", "addAddress", "editAddress", "removeAddress", "order", "cancelOrder", "payment", "simulate", "addReview", "editReview", "removeReview"].includes(op)) await markDashboardChanged();
     if ("result" in operation) destination = operation.result(result);
   } catch (error) {

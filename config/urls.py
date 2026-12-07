@@ -7,6 +7,7 @@ from rest_framework.routers import SimpleRouter
 
 from accounts.admin_api import AdminCustomers
 from orders.admin_api import AdminMovements, AdminOrders, AdminOrderTransition, AdminStockAdjustment
+from orders.torob_api import TorobOrders
 from core.audit_api import AdminAuditLog
 from core.store_api import Contact, Newsletter, NewsletterConfirm
 from recommendations.admin_api import AdminRankingWeights, AdminRecommendationPolicy
@@ -78,9 +79,11 @@ api = [
     path('admin/inventory/products/<int:pk>/adjust/', AdminStockAdjustment.as_view(), name='inventory-adjust'),
     path('admin/orders/<int:pk>/status/', AdminOrderTransition.as_view()),
     path('admin/', include(admin_router.urls)),
+    path('admin/integrations/torob/', include('integrations.torob.urls')),
 ]
 
 urlpatterns = [
+    path("torob/v1/orders", TorobOrders.as_view(), name="torob-order-tracking"),
     path('torob_api/v3/products', torob_products, name='torob-products'),
     path('api/v1/', include(api)),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),

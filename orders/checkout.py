@@ -39,14 +39,17 @@ def snapshot_item(cart_item):
     )
 
 
-def place_order(user, address_id, notes="", checkout_key=None):
+def place_order(user, address_id, notes="", checkout_key=None, torob_attribution=None):
     # Reclaim expired holds before acquiring checkout locks.
     expire_due(product_ids=owned_cart_items(user).values('product_id'))
-    return place_order_locked(user, address_id, notes, checkout_key)
+    return place_order_locked(
+        user, address_id, notes, checkout_key,
+        torob_attribution=torob_attribution,
+    )
 
 
 @transaction.atomic
-def place_order_locked(user, address_id, notes="", checkout_key=None):
+def place_order_locked(user, address_id, notes="", checkout_key=None, torob_attribution=None):
     account = lock_customer(user)
     if checkout_key is not None:
         existing = Order.objects.filter(user=account, checkout_key=checkout_key).first()
@@ -78,6 +81,8 @@ def place_order_locked(user, address_id, notes="", checkout_key=None):
         shipping_address=address,
         notes=notes,
         checkout_key=checkout_key,
+        torob_clid=(torob_attribution or {}).get('torob_clid'),
+        torob_clicked_at=(torob_attribution or {}).get('torob_clicked_at'),
         shipping_address_snapshot={field: getattr(address, field) for field in SHIPPING_FIELDS},
         currency=settings.CURRENCY,
         subtotal=subtotal,
